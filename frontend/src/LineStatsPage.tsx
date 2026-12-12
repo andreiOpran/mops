@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { lineStats, VEHICLE_LABELS, type LineStats } from './api.ts'
+import { exportUrl, lineStats, VEHICLE_LABELS, type LineStats } from './api.ts'
 import LineBadge from './LineBadge.tsx'
 import LineDistribution from './LineDistribution.tsx'
 import LinePatterns from './LinePatterns.tsx'
@@ -71,6 +71,12 @@ function LineStatsPage({ routeId }: { routeId: string }) {
         <button type="submit">Afișează</button>
       </form>
       {rangeError && <p className="error">{rangeError}</p>}
+      <p>
+        <a href={exportUrl({ routeId: stats.route_id, dateFrom: stats.date_from, dateTo: stats.date_to })} download>
+          Exportă sosirile în CSV
+        </a>{' '}
+        (toate stațiile, intervalul de mai sus)
+      </p>
 
       {stats.message ? (
         <p className="notice">{stats.message}</p>
