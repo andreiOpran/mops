@@ -1,6 +1,6 @@
 """Builders for test data written straight to the database."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -98,24 +98,34 @@ class Schedule:
         self.session.flush()
         return row
 
-    def arrival(self, trip: Trip, delay_seconds: int | None, service_date: date) -> Arrival:
+    def arrival(
+        self,
+        trip: Trip,
+        delay_seconds: int | None,
+        service_date: date,
+        stop_id: str | None = None,
+        scheduled_time: time | None = None,
+    ) -> Arrival:
         """An observed arrival of `trip`, at the next stop of that trip on that day.
 
         delay_seconds=None: detected but not yet matched to the timetable, as
         arrival detection saves it before the delay is calculated.
+        stop_id defaults to S<stop_sequence>; scheduled_time (Bucharest) to
+        08:00 plus one minute per stop.
         """
         key = (trip.trip_id, service_date)
         sequence = self._stop_sequences[key] = self._stop_sequences.get(key, -1) + 1
-        scheduled_at = datetime.combine(service_date, datetime.min.time(), BUCHAREST) + timedelta(
-            hours=8, minutes=sequence
-        )
+        if scheduled_time is None:
+            scheduled_at = datetime.combine(service_date, time(8), BUCHAREST) + timedelta(minutes=sequence)
+        else:
+            scheduled_at = datetime.combine(service_date, scheduled_time, BUCHAREST)
         return self._add(
             Arrival(
                 service_date=service_date,
                 feed_version_id=None if delay_seconds is None else self.feed.id,
                 trip_id=trip.trip_id,
                 route_id=self._route_ids[trip.route_pk],
-                stop_id=f"S{sequence}",
+                stop_id=stop_id or f"S{sequence}",
                 stop_sequence=sequence,
                 scheduled_at=None if delay_seconds is None else scheduled_at,
                 observed_at=scheduled_at + timedelta(seconds=delay_seconds or 0),

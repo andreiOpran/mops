@@ -75,3 +75,45 @@ export function lineStats(
   if (range.dateTo) params.set('date_to', range.dateTo)
   return getJson<LineStats>(`/api/lines/${encodeURIComponent(routeId)}/stats?${params}`, signal)
 }
+
+export type DelayStats = {
+  observation_count: number
+  // null when there is no observation
+  mean_delay_seconds: number | null
+  median_delay_seconds: number | null
+  p90_delay_seconds: number | null
+  on_time_pct: number | null
+}
+
+export type StopLineStats = DelayStats & {
+  route_id: string
+  short_name: string
+  vehicle_type: VehicleType
+  color: string | null
+  headsign: string | null
+}
+
+export type StopStats = {
+  stop_id: string
+  name: string
+  description: string | null
+  date_from: string
+  date_to: string
+  // "HH:MM:SS", scheduled local time; null = all day
+  time_from: string | null
+  time_to: string | null
+  total: DelayStats
+  lines: StopLineStats[]
+  message: string | null
+}
+
+export type StopStatsQuery = { dateFrom?: string; dateTo?: string; timeFrom?: string; timeTo?: string }
+
+export function stopStats(stopId: string, query: StopStatsQuery, signal?: AbortSignal): Promise<StopStats> {
+  const params = new URLSearchParams()
+  if (query.dateFrom) params.set('date_from', query.dateFrom)
+  if (query.dateTo) params.set('date_to', query.dateTo)
+  if (query.timeFrom) params.set('time_from', query.timeFrom)
+  if (query.timeTo) params.set('time_to', query.timeTo)
+  return getJson<StopStats>(`/api/stops/${encodeURIComponent(stopId)}/stats?${params}`, signal)
+}

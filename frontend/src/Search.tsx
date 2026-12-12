@@ -74,10 +74,12 @@ function Search() {
           <ul className="results">
             {shown.stops.map((stop) => (
               <li key={stop.stop_id}>
-                <span>
-                  {stop.name}
-                  {stop.description && <span className="muted">{stop.description}</span>}
-                </span>
+                <a href={`#/stops/${encodeURIComponent(stop.stop_id)}`}>
+                  <span>
+                    {stop.name}
+                    {stop.description && <span className="muted">{stop.description}</span>}
+                  </span>
+                </a>
               </li>
             ))}
           </ul>
