@@ -147,3 +147,36 @@ export function linePatterns(
   if (range.dateTo) params.set('date_to', range.dateTo)
   return getJson<LinePatterns>(`/api/lines/${encodeURIComponent(routeId)}/patterns?${params}`, signal)
 }
+
+export type DelayBin = {
+  // [from, to) in seconds; null = open-ended edge bin
+  from_seconds: number | null
+  to_seconds: number | null
+  count: number
+  pct: number
+}
+
+export type LineDistribution = {
+  route_id: string
+  short_name: string
+  date_from: string
+  date_to: string
+  observation_count: number
+  // null when there is no observation
+  early_pct: number | null
+  on_time_pct: number | null
+  late_pct: number | null
+  bins: DelayBin[]
+  message: string | null
+}
+
+export function lineDistribution(
+  routeId: string,
+  range: { dateFrom?: string; dateTo?: string },
+  signal?: AbortSignal,
+): Promise<LineDistribution> {
+  const params = new URLSearchParams()
+  if (range.dateFrom) params.set('date_from', range.dateFrom)
+  if (range.dateTo) params.set('date_to', range.dateTo)
+  return getJson<LineDistribution>(`/api/lines/${encodeURIComponent(routeId)}/distribution?${params}`, signal)
+}

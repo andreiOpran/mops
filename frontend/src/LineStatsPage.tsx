@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { lineStats, VEHICLE_LABELS, type LineStats } from './api.ts'
 import LineBadge from './LineBadge.tsx'
+import LineDistribution from './LineDistribution.tsx'
 import LinePatterns from './LinePatterns.tsx'
 import { minutes, percent, rangeError as checkRange } from './format.ts'
 
@@ -103,6 +104,7 @@ function LineStatsPage({ routeId }: { routeId: string }) {
       )}
 
       <LinePatterns routeId={routeId} range={range} />
+      <LineDistribution routeId={routeId} range={range} />
     </section>
   )
 }

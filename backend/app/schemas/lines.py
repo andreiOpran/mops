@@ -71,3 +71,34 @@ class LinePatterns(BaseModel):
     peak_hour: int | None
     # Set when there is no arrival in the range.
     message: str | None
+
+
+class DelayBin(BaseModel):
+    """Arrivals whose delay is in [from_seconds, to_seconds)."""
+
+    # None: open-ended edge bin ("< -10 min", ">= +30 min").
+    from_seconds: int | None
+    to_seconds: int | None
+    count: int
+    # Share of all arrivals, 0-100.
+    pct: float
+
+
+class LineDistribution(BaseModel):
+    """Delay distribution of a line (both directions) in 1-minute bins."""
+
+    route_id: str
+    short_name: str
+    vehicle_type: VehicleType
+    color: str | None
+    date_from: date
+    date_to: date
+    observation_count: int
+    # From the exact delays (on time: -1 min to +3 min, both included); None without data.
+    early_pct: float | None
+    on_time_pct: float | None
+    late_pct: float | None
+    # Every bin from "< -10 min" to ">= +30 min", empty ones included.
+    bins: list[DelayBin]
+    # Set when there is no arrival in the range.
+    message: str | None
