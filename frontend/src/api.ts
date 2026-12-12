@@ -117,3 +117,33 @@ export function stopStats(stopId: string, query: StopStatsQuery, signal?: AbortS
   if (query.timeTo) params.set('time_to', query.timeTo)
   return getJson<StopStats>(`/api/stops/${encodeURIComponent(stopId)}/stats?${params}`, signal)
 }
+
+export type BucketDelay = {
+  observation_count: number
+  // null when there is no observation
+  mean_delay_seconds: number | null
+}
+
+export type LinePatterns = {
+  route_id: string
+  short_name: string
+  date_from: string
+  date_to: string
+  // 24 entries, hour 0 first (scheduled time, Bucharest)
+  hours: (BucketDelay & { hour: number })[]
+  // 7 entries, Monday (1) first
+  weekdays: (BucketDelay & { weekday: number })[]
+  peak_hour: number | null
+  message: string | null
+}
+
+export function linePatterns(
+  routeId: string,
+  range: { dateFrom?: string; dateTo?: string },
+  signal?: AbortSignal,
+): Promise<LinePatterns> {
+  const params = new URLSearchParams()
+  if (range.dateFrom) params.set('date_from', range.dateFrom)
+  if (range.dateTo) params.set('date_to', range.dateTo)
+  return getJson<LinePatterns>(`/api/lines/${encodeURIComponent(routeId)}/patterns?${params}`, signal)
+}

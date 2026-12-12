@@ -34,3 +34,40 @@ class LineStats(BaseModel):
     directions: list[DirectionStats]
     # Set when there is no arrival in the range.
     message: str | None
+
+
+class HourDelay(BaseModel):
+    """Arrivals scheduled in one hour of the day (Bucharest time)."""
+
+    hour: int  # 0-23
+    observation_count: int
+    # None when the hour has no observation.
+    mean_delay_seconds: float | None
+
+
+class WeekdayDelay(BaseModel):
+    """Arrivals of the service days falling on one day of the week."""
+
+    weekday: int  # ISO: 1 = Monday ... 7 = Sunday
+    observation_count: int
+    # None when the day has no observation.
+    mean_delay_seconds: float | None
+
+
+class LinePatterns(BaseModel):
+    """Mean delay of a line (both directions) by hour of day and day of week."""
+
+    route_id: str
+    short_name: str
+    vehicle_type: VehicleType
+    color: str | None
+    date_from: date
+    date_to: date
+    # Always 24 entries, hour 0 first.
+    hours: list[HourDelay]
+    # Always 7 entries, Monday first.
+    weekdays: list[WeekdayDelay]
+    # The hour with the highest mean delay (the earliest on a tie); None without data.
+    peak_hour: int | None
+    # Set when there is no arrival in the range.
+    message: str | None
