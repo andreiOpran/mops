@@ -11,6 +11,8 @@ dependencies = [
     "alembic==1.20.1",
     "pydantic-settings==2.16.2",
     "gtfs-realtime-bindings==3.0.0",
+    "bcrypt==5.1.0",
+    "PyJWT==2.15.1",
 ]
 
 [project.optional-dependencies]
