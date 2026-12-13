@@ -64,15 +64,23 @@ class Schedule:
         self._route_ids[route.id] = route.route_id
         return route
 
-    def stop(self, stop_id: str, name: str, description: str | None = None, parent: Stop | None = None) -> Stop:
+    def stop(
+        self,
+        stop_id: str,
+        name: str,
+        description: str | None = None,
+        parent: Stop | None = None,
+        lat: float = 44.4,
+        lon: float = 26.1,
+    ) -> Stop:
         return self._add(
             Stop(
                 feed_version_id=self.feed.id,
                 stop_id=stop_id,
                 name=name,
                 description=description,
-                lat=44.4,
-                lon=26.1,
+                lat=lat,
+                lon=lon,
                 parent_stop_pk=parent.id if parent else None,
             )
         )

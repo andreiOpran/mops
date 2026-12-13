@@ -7,9 +7,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage, Notice } from '@/components/common'
 import SearchBox from '@/components/SearchBox'
 import StopDots from '@/components/StopDots'
-import { stopStats, type MapStop, type StopStats } from '@/api'
-import { StopLines } from '@/pages/StopPage'
-import { useStops } from '@/stops'
+import { stationStats, type StationPoint, type StationStats } from '@/api'
+import { StationLines } from '@/pages/StationPage'
+import { useStations } from '@/stations'
 
 const BUCHAREST: [number, number] = [44.4325, 26.1039]
 const STOP_ZOOM = 16
@@ -19,7 +19,7 @@ function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
   return null
 }
 
-function FlyTo({ stop }: { stop: MapStop | null }) {
+function FlyTo({ stop }: { stop: StationPoint | null }) {
   const map = useMap()
   useEffect(() => {
     if (stop) map.flyTo([stop.lat, stop.lon], Math.max(map.getZoom(), STOP_ZOOM), { duration: 0.6 })
@@ -27,19 +27,19 @@ function FlyTo({ stop }: { stop: MapStop | null }) {
   return null
 }
 
-function StopPanel({ stop, onClose }: { stop: MapStop; onClose: () => void }) {
-  const [stats, setStats] = useState<StopStats | null>(null)
+function StopPanel({ stop, onClose }: { stop: StationPoint; onClose: () => void }) {
+  const [stats, setStats] = useState<StationStats | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    stopStats(stop.stop_id, {}, controller.signal)
+    stationStats(stop.station_id, {}, controller.signal)
       .then(setStats)
       .catch((err: Error) => {
         if (err.name !== 'AbortError') setError(err.message)
       })
     return () => controller.abort()
-  }, [stop.stop_id])
+  }, [stop.station_id])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -61,9 +61,9 @@ function StopPanel({ stop, onClose }: { stop: MapStop; onClose: () => void }) {
           </div>
         )}
         {stats &&
-          (stats.lines.length === 0 ? <Notice>{stats.message ?? 'Nicio linie.'}</Notice> : <StopLines stats={stats} />)}
+          (stats.lines.length === 0 ? <Notice>{stats.message ?? 'Nicio linie.'}</Notice> : <StationLines stats={stats} />)}
         <Button asChild variant="outline" className="w-full">
-          <a href={`#/stops/${encodeURIComponent(stop.stop_id)}`}>
+          <a href={`#/stations/${encodeURIComponent(stop.station_id)}`}>
             Deschide stația
             <ArrowRight />
           </a>
@@ -74,12 +74,12 @@ function StopPanel({ stop, onClose }: { stop: MapStop; onClose: () => void }) {
 }
 
 function MapPage() {
-  const { stops, error } = useStops()
-  const [selected, setSelected] = useState<MapStop | null>(null)
-  const [flyTarget, setFlyTarget] = useState<MapStop | null>(null)
+  const { stations, error } = useStations()
+  const [selected, setSelected] = useState<StationPoint | null>(null)
+  const [flyTarget, setFlyTarget] = useState<StationPoint | null>(null)
   const [zoom, setZoom] = useState(13)
 
-  function choose(stop: MapStop) {
+  function choose(stop: StationPoint) {
     setSelected(stop)
     setFlyTarget(stop)
   }
@@ -95,11 +95,13 @@ function MapPage() {
         />
         <ZoomWatcher onZoom={setZoom} />
         <FlyTo stop={flyTarget} />
-        {stops && <StopDots stops={stops} zoom={zoom} selectedId={selected?.stop_id} onSelect={setSelected} />}
+        {stations && (
+          <StopDots stations={stations} zoom={zoom} selectedId={selected?.station_id} onSelect={setSelected} />
+        )}
       </MapContainer>
 
       <SearchBox
-        onStop={(stop) => choose(stop)}
+        onStation={(station) => choose(station)}
         className="absolute top-3 right-3 left-3 z-[1000] md:right-auto md:w-96"
       />
 
@@ -113,7 +115,7 @@ function MapPage() {
       {selected && (
         <div className="absolute inset-x-0 bottom-0 z-[1000] flex max-h-[62%] flex-col overflow-hidden rounded-t-2xl border bg-background shadow-xl md:inset-x-auto md:top-18 md:bottom-auto md:left-3 md:max-h-[calc(100%-5.25rem)] md:w-96 md:rounded-xl">
           <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-muted md:hidden" />
-          <StopPanel key={selected.stop_id} stop={selected} onClose={() => setSelected(null)} />
+          <StopPanel key={selected.station_id} stop={selected} onClose={() => setSelected(null)} />
         </div>
       )}
     </div>

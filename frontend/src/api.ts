@@ -19,10 +19,23 @@ export type StopResult = {
   lon: number
 }
 
+// A station: the platforms of one place together (one search result, one map pin).
+export type StationPoint = {
+  station_id: string
+  name: string
+  description: string | null
+  lat: number
+  lon: number
+  platform_count: number
+}
+
 export type SearchResponse = {
   query: string
   lines: LineResult[]
+  // every matching platform (Analiză) ...
   stops: StopResult[]
+  // ... and their stations, each once (travellers)
+  stations: StationPoint[]
 }
 
 export const VEHICLE_LABELS: Record<VehicleType, string> = {
@@ -192,18 +205,6 @@ export function exportUrl(filters: { routeId?: string; stopId?: string; dateFrom
   return `/api/export/arrivals.csv?${params}`
 }
 
-export type MapStop = {
-  stop_id: string
-  name: string
-  description: string | null
-  lat: number
-  lon: number
-}
-
-export function listStops(signal?: AbortSignal): Promise<MapStop[]> {
-  return getJson<MapStop[]>('/api/stops', signal)
-}
-
 export type PathStop = { stop_id: string; name: string; lat: number; lon: number }
 
 export type LinePath = {
@@ -215,4 +216,41 @@ export type LinePath = {
 
 export function linePath(routeId: string, signal?: AbortSignal): Promise<LinePath> {
   return getJson<LinePath>(`/api/lines/${encodeURIComponent(routeId)}/path`, signal)
+}
+
+export function listStations(signal?: AbortSignal): Promise<StationPoint[]> {
+  return getJson<StationPoint[]>('/api/stations', signal)
+}
+
+export type StationLineStats = DelayStats & {
+  route_id: string
+  short_name: string
+  vehicle_type: VehicleType
+  color: string | null
+  direction_id: number | null
+  headsign: string | null
+}
+
+export type StationStats = {
+  station_id: string
+  name: string
+  description: string | null
+  lat: number
+  lon: number
+  date_from: string
+  date_to: string
+  time_from: string | null
+  time_to: string | null
+  lines: StationLineStats[]
+  platforms: { stop_id: string; name: string; description: string | null }[]
+  message: string | null
+}
+
+export function stationStats(stationId: string, query: StopStatsQuery, signal?: AbortSignal): Promise<StationStats> {
+  const params = new URLSearchParams()
+  if (query.dateFrom) params.set('date_from', query.dateFrom)
+  if (query.dateTo) params.set('date_to', query.dateTo)
+  if (query.timeFrom) params.set('time_from', query.timeFrom)
+  if (query.timeTo) params.set('time_to', query.timeTo)
+  return getJson<StationStats>(`/api/stations/${encodeURIComponent(stationId)}/stats?${params}`, signal)
 }

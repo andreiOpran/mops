@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { MapPin, Search as SearchIcon, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { search, VEHICLE_LABELS, type SearchResponse, type StopResult } from '@/api'
+import { search, VEHICLE_LABELS, type SearchResponse, type StationPoint } from '@/api'
 import LineBadge from '@/LineBadge'
 
 type Props = {
-  // Picking a stop: by default opens its page; the map flies to it instead.
-  onStop?: (stop: StopResult) => void
+  // Picking a station: by default opens its page; the map flies to it instead.
+  onStation?: (station: StationPoint) => void
   className?: string
   autoFocus?: boolean
 }
 
 // Search box with the results in a dropdown under it.
-function SearchBox({ onStop, className, autoFocus }: Props) {
+function SearchBox({ onStation, className, autoFocus }: Props) {
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<SearchResponse | null>(null)
   const [open, setOpen] = useState(false)
@@ -42,15 +42,15 @@ function SearchBox({ onStop, className, autoFocus }: Props) {
   }, [])
 
   const shown = query.trim() && open ? result : null
-  const empty = shown && shown.lines.length === 0 && shown.stops.length === 0
+  const empty = shown && shown.lines.length === 0 && shown.stations.length === 0
 
-  function pickStop(stop: StopResult) {
+  function pickStation(station: StationPoint) {
     setOpen(false)
-    if (onStop) {
-      setQuery(stop.name)
-      onStop(stop)
+    if (onStation) {
+      setQuery(station.name)
+      onStation(station)
     } else {
-      window.location.hash = `#/stops/${encodeURIComponent(stop.stop_id)}`
+      window.location.hash = `#/stations/${encodeURIComponent(station.station_id)}`
     }
   }
 
@@ -107,20 +107,24 @@ function SearchBox({ onStop, className, autoFocus }: Props) {
               </span>
             </a>
           ))}
-          {shown.stops.length > 0 && <p className="px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground">Stații</p>}
-          {shown.stops.map((stop) => (
+          {shown.stations.length > 0 && <p className="px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground">Stații</p>}
+          {shown.stations.map((station) => (
             <button
-              key={stop.stop_id}
+              key={station.station_id}
               type="button"
-              onClick={() => pickStop(stop)}
+              onClick={() => pickStation(station)}
               className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-muted"
             >
               <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted">
                 <MapPin className="size-4 text-muted-foreground" />
               </span>
               <span className="min-w-0">
-                <span className="block text-sm font-medium">{stop.name}</span>
-                {stop.description && <span className="block truncate text-xs text-muted-foreground">{stop.description}</span>}
+                <span className="block text-sm font-medium">{station.name}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {[station.description, station.platform_count > 1 ? `${station.platform_count} peroane` : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
               </span>
             </button>
           ))}

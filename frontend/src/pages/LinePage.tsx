@@ -8,11 +8,11 @@ import { hourRange, MIN_OBSERVATIONS, typicalDelay, worstCaseDelay, worstHours }
 import {
   linePatterns,
   lineStats,
-  stopStats,
+  stationStats,
   VEHICLE_LABELS,
   type LinePatterns,
   type LineStats,
-  type StopStats,
+  type StationStats,
 } from '@/api'
 import LineBadge from '@/LineBadge'
 import LineRouteMap from '@/components/LineRouteMap'
@@ -26,52 +26,63 @@ function Row({ label, value }: { label: string; value: string }) {
   )
 }
 
-// The line at the stop the traveller came from: only its arrivals there.
-function AtStopCard({ stop, routeId }: { stop: StopStats; routeId: string }) {
-  const line = stop.lines.find((l) => l.route_id === routeId)
-  if (!line) return null
-  const enough = line.on_time_pct !== null && line.observation_count >= MIN_OBSERVATIONS
+// The line at the station the traveller came from: only its arrivals there,
+// one row per direction (a station has platforms for both).
+function AtStationCard({ station, routeId }: { station: StationStats; routeId: string }) {
+  const lines = station.lines.filter((l) => l.route_id === routeId)
+  if (lines.length === 0) return null
   return (
     <Card className="bg-muted/40">
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">La stația</p>
-          <CardTitle className="truncate text-base">{stop.name}</CardTitle>
-          {line.headsign && <p className="truncate text-sm text-muted-foreground">Spre {line.headsign}</p>}
-        </div>
-        <StatusBadge onTimePct={line.on_time_pct} observations={line.observation_count} />
+      <CardHeader>
+        <p className="text-xs text-muted-foreground">La stația</p>
+        <CardTitle className="truncate text-base">{station.name}</CardTitle>
       </CardHeader>
-      {enough && line.on_time_pct !== null && (
-        <CardContent className="space-y-3">
-          <OnTimeMeter onTimePct={line.on_time_pct} />
-          <dl className="divide-y border-t">
-            {line.median_delay_seconds !== null && <Row label="De obicei" value={typicalDelay(line.median_delay_seconds)} />}
-            {line.p90_delay_seconds !== null && (
-              <Row label="În 9 din 10 cazuri" value={worstCaseDelay(line.p90_delay_seconds)} />
-            )}
-          </dl>
-        </CardContent>
-      )}
+      <CardContent className="space-y-5">
+        {lines.map((line) => {
+          const enough = line.on_time_pct !== null && line.observation_count >= MIN_OBSERVATIONS
+          return (
+            <div key={line.direction_id ?? 'x'} className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="truncate text-sm font-medium">{line.headsign ? `Spre ${line.headsign}` : 'Linie'}</p>
+                <StatusBadge onTimePct={line.on_time_pct} observations={line.observation_count} />
+              </div>
+              {enough && line.on_time_pct !== null && (
+                <>
+                  <OnTimeMeter onTimePct={line.on_time_pct} />
+                  <dl className="divide-y border-t">
+                    {line.median_delay_seconds !== null && (
+                      <Row label="De obicei" value={typicalDelay(line.median_delay_seconds)} />
+                    )}
+                    {line.p90_delay_seconds !== null && (
+                      <Row label="În 9 din 10 cazuri" value={worstCaseDelay(line.p90_delay_seconds)} />
+                    )}
+                  </dl>
+                </>
+              )}
+            </div>
+          )
+        })}
+      </CardContent>
     </Card>
   )
 }
 
 // The traveller's view of a line: is it usually on time, in plain words.
-// Opened from a stop (atStop), it also shows the line at that stop.
-function LinePage({ routeId, atStop }: { routeId: string; atStop?: string }) {
+// Opened from a station (atStation), it also shows the line at that station.
+function LinePage({ routeId, atStation }: { routeId: string; atStation?: string }) {
   const [stats, setStats] = useState<LineStats | null>(null)
   const [patterns, setPatterns] = useState<LinePatterns | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [stop, setStop] = useState<StopStats | null>(null)
+  const [station, setStation] = useState<StationStats | null>(null)
 
   useEffect(() => {
-    if (!atStop) return
+    if (!atStation) return
     const controller = new AbortController()
-    stopStats(atStop, {}, controller.signal)
-      .then(setStop)
+    stationStats(atStation, {}, controller.signal)
+      .then(setStation)
       .catch(() => {})
     return () => controller.abort()
-  }, [atStop])
+  }, [atStation])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -113,9 +124,9 @@ function LinePage({ routeId, atStop }: { routeId: string; atStop?: string }) {
         </div>
       </div>
 
-      <LineRouteMap routeId={routeId} highlightStopId={atStop} />
+      <LineRouteMap routeId={routeId} highlightStopIds={station?.platforms.map((p) => p.stop_id)} />
 
-      {stop && <AtStopCard stop={stop} routeId={routeId} />}
+      {station && <AtStationCard station={station} routeId={routeId} />}
 
       {stats.message ? (
         <Notice>{stats.message}</Notice>

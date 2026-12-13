@@ -7,7 +7,9 @@ export const MIN_OBSERVATIONS = 30
 export type Verdict = { label: string; tone: 'good' | 'fair' | 'poor' }
 
 // Share of arrivals on time (-1 min .. +3 min) -> a verdict a traveller understands.
+// Judged on the whole percentage the page shows: 79.6% reads "80%", so it is "on time".
 export function verdict(onTimePct: number): Verdict {
+  onTimePct = Math.round(onTimePct)
   if (onTimePct >= 80) return { label: 'De obicei la timp', tone: 'good' }
   if (onTimePct >= 60) return { label: 'Uneori întârzie', tone: 'fair' }
   return { label: 'Des întârziat', tone: 'poor' }

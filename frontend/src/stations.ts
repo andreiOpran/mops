@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
-import { listStops, type MapStop } from './api.ts'
+import { listStations, type StationPoint } from './api.ts'
 
 // One request for the whole session: the home preview and the map share it.
-let cached: Promise<MapStop[]> | null = null
+let cached: Promise<StationPoint[]> | null = null
 
-export function useStops(): { stops: MapStop[] | null; error: string | null } {
-  const [stops, setStops] = useState<MapStop[] | null>(null)
+export function useStations(): { stations: StationPoint[] | null; error: string | null } {
+  const [stations, setStations] = useState<StationPoint[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     let active = true
-    cached ??= listStops()
+    cached ??= listStations()
     cached
-      .then((data) => active && setStops(data))
+      .then((data) => active && setStations(data))
       .catch((err: Error) => {
         cached = null
         if (active) setError(err.message)
@@ -20,5 +20,5 @@ export function useStops(): { stops: MapStop[] | null; error: string | null } {
       active = false
     }
   }, [])
-  return { stops, error }
+  return { stations, error }
 }

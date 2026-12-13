@@ -4,12 +4,14 @@ from app.db import database_ok
 from app.routers.export import router as export_router
 from app.routers.lines import router as lines_router
 from app.routers.search import router as search_router
+from app.routers.stations import router as stations_router
 from app.routers.stops import router as stops_router
 
 app = FastAPI(title="Monitorizare întârzieri STB", version="0.1.0")
 app.include_router(search_router)
 app.include_router(lines_router)
 app.include_router(stops_router)
+app.include_router(stations_router)
 app.include_router(export_router)
 
 

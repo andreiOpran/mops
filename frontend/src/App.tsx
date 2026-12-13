@@ -9,12 +9,13 @@ import StopStatsPage from './StopStatsPage.tsx'
 import HomePage from './pages/HomePage.tsx'
 import LinePage from './pages/LinePage.tsx'
 import MapPage from './pages/MapPage.tsx'
-import StopPage from './pages/StopPage.tsx'
+import StationPage from './pages/StationPage.tsx'
 
 // Hash routing.
 //   #/                      home: intro and search
 //   #/map                   map of all stops
-//   #/lines/<id>, #/stops/<id>                     traveller view, plain words
+//   #/lines/<id>, #/stations/<id>                  traveller view, plain words
+//   #/lines/<id>/at/<station>                       a line, opened from a station
 //   #/analysis, #/analysis/lines/<id>, #/analysis/stops/<id>   detailed statistics
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash || '#/')
@@ -56,10 +57,12 @@ function route(hash: string): { section: Section; page: ReactNode; fullBleed?: b
   const atStop = /^#\/lines\/([^/]+)\/at\/([^/]+)$/.exec(hash)
   if (atStop) {
     const [routeId, stopId] = [decodeURIComponent(atStop[1]), decodeURIComponent(atStop[2])]
-    return { section: 'home', page: <LinePage key={`${routeId}@${stopId}`} routeId={routeId} atStop={stopId} /> }
+    return { section: 'home', page: <LinePage key={`${routeId}@${stopId}`} routeId={routeId} atStation={stopId} /> }
   }
   if ((id = match(/^#\/lines\/([^/]+)$/))) return { section: 'home', page: <LinePage key={id} routeId={id} /> }
-  if ((id = match(/^#\/stops\/([^/]+)$/))) return { section: 'home', page: <StopPage key={id} stopId={id} /> }
+  if ((id = match(/^#\/stations\/([^/]+)$/))) return { section: 'home', page: <StationPage key={id} stationId={id} /> }
+  // a single platform: its detailed analysis
+  if ((id = match(/^#\/stops\/([^/]+)$/))) return { section: 'analysis', page: <StopStatsPage key={id} stopId={id} /> }
   if (hash.startsWith('#/map')) return { section: 'map', page: <MapPage />, fullBleed: true }
   return { section: 'home', page: <HomePage /> }
 }
