@@ -1,5 +1,6 @@
 """ORM models. Importing this package registers every table on Base.metadata."""
 
+from app.models.accounts import User, UserSession
 from app.models.arrivals import Arrival
 from app.models.gtfs import (
     Agency,
@@ -22,4 +23,6 @@ __all__ = [
     "Stop",
     "StopTime",
     "Trip",
+    "User",
+    "UserSession",
 ]
