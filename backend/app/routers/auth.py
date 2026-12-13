@@ -142,8 +142,8 @@ def delete_account(
     login: Login = Depends(current_login),
     db: Session = Depends(get_session),
 ) -> None:
-    """Delete the account and everything belonging to it (sessions; favorites
-    later), after confirming the password."""
+    """Delete the account and everything belonging to it (sessions and
+    favorites), after confirming the password."""
     if not check_password(confirmation.password, login.user.password_hash):
         raise HTTPException(403, "Parola nu este corectă.")
     db.delete(login.user)

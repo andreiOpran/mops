@@ -156,7 +156,7 @@ note bottom of arrivals
 end note
 
 note bottom of favorites
-  kind: line | stop; ref_id = route_id / stop_id.
+  kind: line | station; ref_id = route_id / stop_id-ul unui peron al stației.
   ON DELETE CASCADE de la users (NFR-07).
 end note
 @enduml

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { BarChart3, ChevronRight } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { BackLink, ErrorMessage, LoadingCard, Notice } from '@/components/common'
+import FavoriteButton from '@/components/FavoriteButton'
 import { StatusBadge } from '@/components/friendly'
 import { MIN_OBSERVATIONS, typicalDelay } from '@/friendly'
 import { stationStats, type StationStats, type StopStatsQuery } from '@/api'
@@ -88,13 +89,16 @@ function StationPage({ stationId }: { stationId: string }) {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="space-y-3">
         <BackLink />
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{stats.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {[stats.description, stats.platforms.length > 1 ? `${stats.platforms.length} peroane` : null]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-semibold tracking-tight">{stats.name}</h1>
+            <p className="text-sm text-muted-foreground">
+              {[stats.description, stats.platforms.length > 1 ? `${stats.platforms.length} peroane` : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          </div>
+          <FavoriteButton kind="stations" id={stats.station_id} name={stats.name} />
         </div>
       </div>
 

@@ -3,8 +3,9 @@ import { BarChart3 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { BackLink, ErrorMessage, LoadingCard, Notice } from '@/components/common'
-import { HourStrip, OnTimeMeter, StatusBadge } from '@/components/friendly'
-import { hourRange, MIN_OBSERVATIONS, typicalDelay, worstCaseDelay, worstHours } from '@/friendly'
+import FavoriteButton from '@/components/FavoriteButton'
+import { DelaySummary, HourStrip, StatusBadge } from '@/components/friendly'
+import { hourRange, MIN_OBSERVATIONS, worstHours } from '@/friendly'
 import {
   linePatterns,
   lineStats,
@@ -16,15 +17,6 @@ import {
 } from '@/api'
 import LineBadge from '@/LineBadge'
 import LineRouteMap from '@/components/LineRouteMap'
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-medium">{value}</dd>
-    </div>
-  )
-}
 
 // The line at the station the traveller came from: only its arrivals there,
 // one row per direction (a station has platforms for both).
@@ -46,19 +38,7 @@ function AtStationCard({ station, routeId }: { station: StationStats; routeId: s
                 <p className="truncate text-sm font-medium">{line.headsign ? `Spre ${line.headsign}` : 'Linie'}</p>
                 <StatusBadge onTimePct={line.on_time_pct} observations={line.observation_count} />
               </div>
-              {enough && line.on_time_pct !== null && (
-                <>
-                  <OnTimeMeter onTimePct={line.on_time_pct} />
-                  <dl className="divide-y border-t">
-                    {line.median_delay_seconds !== null && (
-                      <Row label="De obicei" value={typicalDelay(line.median_delay_seconds)} />
-                    )}
-                    {line.p90_delay_seconds !== null && (
-                      <Row label="În 9 din 10 cazuri" value={worstCaseDelay(line.p90_delay_seconds)} />
-                    )}
-                  </dl>
-                </>
-              )}
+              {enough && <DelaySummary stats={line} />}
             </div>
           )
         })}
@@ -121,6 +101,12 @@ function LinePage({ routeId, atStation }: { routeId: string; atStation?: string 
             </h1>
             <p className="text-sm text-muted-foreground">Pe toată linia · ultimele 7 zile</p>
           </div>
+          <FavoriteButton
+            kind="lines"
+            id={routeId}
+            name={`${VEHICLE_LABELS[stats.vehicle_type]} ${stats.short_name}`}
+            className="ml-auto"
+          />
         </div>
       </div>
 
@@ -141,12 +127,8 @@ function LinePage({ routeId, atStation }: { routeId: string; atStation?: string 
                 </div>
                 <StatusBadge onTimePct={d.on_time_pct} observations={d.observation_count} />
               </CardHeader>
-              <CardContent className="space-y-3">
-                <OnTimeMeter onTimePct={d.on_time_pct} />
-                <dl className="divide-y border-t">
-                  <Row label="De obicei" value={typicalDelay(d.median_delay_seconds)} />
-                  <Row label="În 9 din 10 cazuri" value={worstCaseDelay(d.p90_delay_seconds)} />
-                </dl>
+              <CardContent>
+                <DelaySummary stats={d} />
               </CardContent>
             </Card>
           ))}

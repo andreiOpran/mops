@@ -48,6 +48,24 @@ function AccountProvider({ children }: { children: ReactNode }) {
     }
   }, [signedIn, signedOut])
 
+  const authorized = useCallback(
+    async (url: string, init?: RequestInit) => {
+      const send = () => fetch(url, { ...init, headers: { ...init?.headers, Authorization: `Bearer ${token.current}` } })
+      if (!token.current) throw new Error('Autentificare necesară.')
+      const response = await send()
+      if (response.status !== 401) return response
+      // The token expired before its renewal, e.g. while the computer slept.
+      const session = await refresh()
+      if (!session) {
+        signedOut()
+        throw new Error('Sesiunea a expirat. Autentificați-vă din nou.')
+      }
+      signedIn(session)
+      return send()
+    },
+    [signedIn, signedOut],
+  )
+
   const value = useMemo<AccountState>(
     () => ({
       user,
@@ -62,8 +80,9 @@ function AccountProvider({ children }: { children: ReactNode }) {
         await deleteRequest(token.current, password)
         signedOut()
       },
+      authorized,
     }),
-    [user, signedIn, signedOut],
+    [user, signedIn, signedOut, authorized],
   )
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>

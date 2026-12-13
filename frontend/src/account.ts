@@ -16,6 +16,8 @@ export type AccountState = {
   register: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   deleteAccount: (password: string) => Promise<void>
+  // fetch() in the name of the account; throws when nobody is logged in
+  authorized: (url: string, init?: RequestInit) => Promise<Response>
 }
 
 export const AccountContext = createContext<AccountState>({
@@ -24,6 +26,9 @@ export const AccountContext = createContext<AccountState>({
   register: async () => {},
   logout: async () => {},
   deleteAccount: async () => {},
+  authorized: async () => {
+    throw new Error('Autentificare necesară.')
+  },
 })
 
 export function useAccount(): AccountState {
@@ -31,7 +36,7 @@ export function useAccount(): AccountState {
 }
 
 // The API's error message ("detail"), or a generic one.
-async function failure(response: Response): Promise<Error> {
+export async function failure(response: Response): Promise<Error> {
   try {
     const body = (await response.json()) as { detail?: unknown }
     if (typeof body.detail === 'string') return new Error(body.detail)
@@ -52,7 +57,18 @@ export async function postCredentials(path: 'login' | 'register', email: string,
 }
 
 // A new access token from the refresh cookie; null once the session has ended.
-export async function refresh(): Promise<LoggedIn | null> {
+// Calls made at the same time share one request: the cookie works only once, so
+// a second request with it would end the session.
+let refreshing: Promise<LoggedIn | null> | null = null
+
+export function refresh(): Promise<LoggedIn | null> {
+  refreshing ??= requestRefresh().finally(() => {
+    refreshing = null
+  })
+  return refreshing
+}
+
+async function requestRefresh(): Promise<LoggedIn | null> {
   const response = await fetch('/api/auth/refresh', { method: 'POST' })
   return response.ok ? ((await response.json()) as LoggedIn) : null
 }

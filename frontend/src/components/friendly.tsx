@@ -1,6 +1,6 @@
 import { Check, Clock, Minus, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { MIN_OBSERVATIONS, verdict, type Verdict } from '@/friendly'
+import { MIN_OBSERVATIONS, typicalDelay, verdict, worstCaseDelay, type Verdict } from '@/friendly'
 
 const STYLE: Record<Verdict['tone'], { tile: string; text: string; bar: string; icon: LucideIcon }> = {
   good: { tile: 'bg-good text-good-foreground', text: 'text-good-foreground', bar: 'bg-good-accent', icon: Check },
@@ -53,6 +53,32 @@ export function OnTimeMeter({ onTimePct }: { onTimePct: number }) {
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div className={cn('h-full rounded-full', bar)} style={{ width: `${Math.min(100, Math.max(0, onTimePct))}%` }} />
       </div>
+    </div>
+  )
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium">{value}</dd>
+    </div>
+  )
+}
+
+// The share on time, the usual delay and what 9 arrivals out of 10 stay within.
+export function DelaySummary({ stats }: {
+  stats: { on_time_pct: number | null; median_delay_seconds: number | null; p90_delay_seconds: number | null }
+}) {
+  return (
+    <div className="space-y-3">
+      {stats.on_time_pct !== null && <OnTimeMeter onTimePct={stats.on_time_pct} />}
+      <dl className="divide-y border-t">
+        {stats.median_delay_seconds !== null && <Row label="De obicei" value={typicalDelay(stats.median_delay_seconds)} />}
+        {stats.p90_delay_seconds !== null && (
+          <Row label="În 9 din 10 cazuri" value={worstCaseDelay(stats.p90_delay_seconds)} />
+        )}
+      </dl>
     </div>
   )
 }
