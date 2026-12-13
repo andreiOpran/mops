@@ -7,14 +7,15 @@ even when they come a few minutes late.
 
 from datetime import date, time
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import Time, and_, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models import Arrival, Route, Stop, StopTime, Trip
+from app.models import Arrival, FeedVersion, Route, Stop, StopTime, Trip
+from app.routers.search import served_by_surface_transport
 from app.schemas.lines import NO_DATA_MESSAGE
-from app.schemas.stops import DelayStats, StopLineStats, StopStats
+from app.schemas.stops import DelayStats, MapStop, StopLineStats, StopStats
 from app.stats import date_range, delay_columns, delay_stats
 from app.transit import BUCHAREST, METRO, vehicle_type
 
@@ -27,6 +28,22 @@ NO_OBSERVATIONS = {
     "p90_delay_seconds": None,
     "on_time_pct": None,
 }
+
+
+@router.get("")
+def list_stops(response: Response, session: Session = Depends(get_session)) -> list[MapStop]:
+    """Every stop served by a bus, tram or trolleybus in the latest schedule
+    version, for the map. Changes only with a new timetable: cacheable."""
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    feed_id = session.scalar(select(func.max(FeedVersion.id)))
+    if feed_id is None:
+        return []
+    stops = session.scalars(
+        select(Stop).where(Stop.feed_version_id == feed_id, served_by_surface_transport()).order_by(Stop.stop_id)
+    )
+    return [
+        MapStop(stop_id=s.stop_id, name=s.name, description=s.description, lat=s.lat, lon=s.lon) for s in stops
+    ]
 
 
 @router.get("/{stop_id}/stats")

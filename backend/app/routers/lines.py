@@ -6,20 +6,23 @@ Computed by PostgreSQL on the (route_id, service_date) index.
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import and_, extract, func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models import Arrival, Route, Trip
+from app.models import Arrival, Route, Stop, StopTime, Trip
 from app.schemas.lines import (
     NO_DATA_MESSAGE,
     DelayBin,
+    DirectionPath,
     DirectionStats,
     HourDelay,
     LineDistribution,
+    LinePath,
     LinePatterns,
     LineStats,
+    PathStop,
     WeekdayDelay,
 )
 from app.stats import date_range, delay_columns, delay_stats
@@ -184,6 +187,46 @@ def _line_arrivals(route_id: str, date_from: date, date_to: date) -> list:
         # Detected but not yet matched to the timetable: no delay to count.
         Arrival.delay_seconds.is_not(None),
     ]
+
+
+@router.get("/{route_id}/path")
+def line_path(route_id: str, response: Response, session: Session = Depends(get_session)) -> LinePath:
+    """The stops of each direction in order, from the newest schedule version
+    that has the line. One trip per direction stands for it: the one with the
+    most stops (short turns and depot runs call at fewer)."""
+    route = _latest_route(session, route_id)
+    if route is None:
+        raise HTTPException(404, "Linia nu există.")
+    response.headers["Cache-Control"] = "public, max-age=3600"
+
+    stop_count = func.count(StopTime.stop_sequence)
+    trips = session.execute(
+        select(Trip.id, Trip.direction_id, Trip.headsign, stop_count.label("stops"))
+        .join(StopTime, StopTime.trip_pk == Trip.id)
+        .where(Trip.route_pk == route.id)
+        .group_by(Trip.id)
+        .order_by(Trip.direction_id.asc().nulls_last(), stop_count.desc(), Trip.id)
+    ).all()
+    longest: dict[int | None, tuple] = {}
+    for trip in trips:
+        longest.setdefault(trip.direction_id, trip)
+
+    directions = []
+    for direction_id, trip in longest.items():
+        stops = session.execute(
+            select(Stop.stop_id, Stop.name, Stop.lat, Stop.lon)
+            .join(StopTime, StopTime.stop_pk == Stop.id)
+            .where(StopTime.trip_pk == trip.id)
+            .order_by(StopTime.stop_sequence)
+        )
+        directions.append(
+            DirectionPath(
+                direction_id=direction_id,
+                headsign=trip.headsign,
+                stops=[PathStop(stop_id=s.stop_id, name=s.name, lat=s.lat, lon=s.lon) for s in stops],
+            )
+        )
+    return LinePath(route_id=route.route_id, short_name=route.short_name, color=route.color, directions=directions)
 
 
 def _latest_route(session: Session, route_id: str) -> Route | None:

@@ -191,3 +191,28 @@ export function exportUrl(filters: { routeId?: string; stopId?: string; dateFrom
   if (filters.dateTo) params.set('date_to', filters.dateTo)
   return `/api/export/arrivals.csv?${params}`
 }
+
+export type MapStop = {
+  stop_id: string
+  name: string
+  description: string | null
+  lat: number
+  lon: number
+}
+
+export function listStops(signal?: AbortSignal): Promise<MapStop[]> {
+  return getJson<MapStop[]>('/api/stops', signal)
+}
+
+export type PathStop = { stop_id: string; name: string; lat: number; lon: number }
+
+export type LinePath = {
+  route_id: string
+  short_name: string
+  color: string | null
+  directions: { direction_id: number | null; headsign: string | null; stops: PathStop[] }[]
+}
+
+export function linePath(routeId: string, signal?: AbortSignal): Promise<LinePath> {
+  return getJson<LinePath>(`/api/lines/${encodeURIComponent(routeId)}/path`, signal)
+}

@@ -1,4 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Download } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { BackLink, ErrorMessage, LoadingCard, Metric, Notice } from '@/components/common'
+import { DateFields } from '@/components/fields'
 import { exportUrl, lineStats, VEHICLE_LABELS, type LineStats } from './api.ts'
 import LineBadge from './LineBadge.tsx'
 import LineDistribution from './LineDistribution.tsx'
@@ -34,84 +39,72 @@ function LineStatsPage({ routeId }: { routeId: string }) {
     if (!problem) setRange({ dateFrom, dateTo })
   }
 
-  const back = (
-    <a className="back" href="#/">
-      ← Înapoi
-    </a>
-  )
-
   if (error) {
     return (
-      <section>
-        {back}
-        <p className="error">Eroare: {error}</p>
-      </section>
+      <div className="space-y-4">
+        <BackLink href="#/analysis" />
+        <ErrorMessage>{error}</ErrorMessage>
+      </div>
     )
   }
-  if (!stats) return <p className="muted">Se încarcă...</p>
+  if (!stats) return <LoadingCard />
 
   return (
-    <section>
-      {back}
-      <h2 className="line-title">
-        <LineBadge number={stats.short_name} color={stats.color} />
-        {VEHICLE_LABELS[stats.vehicle_type]}
-      </h2>
+    <div className="space-y-4">
+      <BackLink href="#/analysis" />
+      <div className="flex items-center gap-3">
+        <LineBadge number={stats.short_name} color={stats.color} large />
+        <h1 className="text-xl font-semibold">{VEHICLE_LABELS[stats.vehicle_type]}</h1>
+      </div>
 
-      {/* key: reset the inputs to the range the server actually used */}
-      <form className="range" onSubmit={onSubmit} key={`${stats.date_from}/${stats.date_to}`}>
-        <label>
-          De la
-          <input type="date" name="date_from" defaultValue={stats.date_from} required />
-        </label>
-        <label>
-          Până la
-          <input type="date" name="date_to" defaultValue={stats.date_to} required />
-        </label>
-        <button type="submit">Afișează</button>
-      </form>
-      {rangeError && <p className="error">{rangeError}</p>}
-      <p>
-        <a href={exportUrl({ routeId: stats.route_id, dateFrom: stats.date_from, dateTo: stats.date_to })} download>
-          Exportă sosirile în CSV
-        </a>{' '}
-        (toate stațiile, intervalul de mai sus)
-      </p>
+      <Card size="sm">
+        <CardContent>
+          {/* key: reset the inputs to the range the server actually used */}
+          <form
+            onSubmit={onSubmit}
+            key={`${stats.date_from}/${stats.date_to}`}
+            className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
+          >
+            <DateFields dateFrom={stats.date_from} dateTo={stats.date_to} />
+            <Button type="submit" className="col-span-2 h-10 sm:col-span-1">
+              Afișează
+            </Button>
+          </form>
+          {rangeError && <p className="mt-2 text-sm text-destructive">{rangeError}</p>}
+        </CardContent>
+      </Card>
 
       {stats.message ? (
-        <p className="notice">{stats.message}</p>
+        <Notice>{stats.message}</Notice>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Sens</th>
-                <th className="num">Observații</th>
-                <th className="num">Medie</th>
-                <th className="num">Mediană</th>
-                <th className="num">Percentila 90</th>
-                <th className="num">La timp</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stats.directions.map((d) => (
-                <tr key={d.direction_id ?? 'unknown'}>
-                  <td>{d.headsign ?? 'necunoscut'}</td>
-                  <td className="num">{d.observation_count.toLocaleString('ro-RO')}</td>
-                  <td className="num">{minutes(d.mean_delay_seconds)}</td>
-                  <td className="num">{minutes(d.median_delay_seconds)}</td>
-                  <td className="num">{minutes(d.p90_delay_seconds)}</td>
-                  <td className="num">{percent(d.on_time_pct)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {stats.directions.map((d) => (
+            <Card key={d.direction_id ?? 'unknown'} size="sm">
+              <CardHeader>
+                <CardTitle>{d.headsign ?? 'Sens necunoscut'}</CardTitle>
+                <CardDescription>{d.observation_count.toLocaleString('ro-RO')} observații</CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-2">
+                <Metric label="Medie" value={minutes(d.mean_delay_seconds)} />
+                <Metric label="Mediană" value={minutes(d.median_delay_seconds)} />
+                <Metric label="Percentila 90" value={minutes(d.p90_delay_seconds)} />
+                <Metric label="La timp" value={percent(d.on_time_pct)} />
+              </CardContent>
+            </Card>
+          ))}
         </div>
       )}
 
       <LinePatterns routeId={routeId} range={range} />
       <LineDistribution routeId={routeId} range={range} />
-    </section>
+
+      <Button variant="outline" asChild className="w-full sm:w-auto">
+        <a href={exportUrl({ routeId: stats.route_id, dateFrom: stats.date_from, dateTo: stats.date_to })} download>
+          <Download />
+          Exportă CSV
+        </a>
+      </Button>
+    </div>
   )
 }
 
