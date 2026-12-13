@@ -102,3 +102,27 @@ class LineDistribution(BaseModel):
     bins: list[DelayBin]
     # Set when there is no arrival in the range.
     message: str | None
+
+
+class PathStop(BaseModel):
+    stop_id: str
+    name: str
+    lat: float
+    lon: float
+
+
+class DirectionPath(BaseModel):
+    """The stops of one direction, in order (its longest trip)."""
+
+    direction_id: int | None
+    headsign: str | None
+    stops: list[PathStop]
+
+
+class LinePath(BaseModel):
+    """Where a line runs, for drawing it on a map."""
+
+    route_id: str
+    short_name: str
+    color: str | None
+    directions: list[DirectionPath]

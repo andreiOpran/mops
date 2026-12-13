@@ -104,7 +104,7 @@ def _search_stops(session: Session, feed_id: int, query: str) -> list[StopResult
         .where(
             Stop.feed_version_id == feed_id,
             name.contains(pattern, escape="\\"),
-            _served_by_surface_transport(),
+            served_by_surface_transport(),
         )
         .order_by(
             case((name.startswith(pattern, escape="\\"), 0), else_=1),
@@ -130,7 +130,7 @@ def _escape_like(value: str) -> str:
     return value.replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_")
 
 
-def _served_by_surface_transport():
+def served_by_surface_transport():
     """At least one bus / tram / trolleybus trip stops here.
 
     A correlated LIMIT 1 instead of EXISTS: with EXISTS, PostgreSQL hash-joins

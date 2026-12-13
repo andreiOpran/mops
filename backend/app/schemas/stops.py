@@ -32,6 +32,16 @@ class StopLineStats(DelayStats):
     headsign: str | None
 
 
+class MapStop(BaseModel):
+    """A stop as a point on the map."""
+
+    stop_id: str
+    name: str
+    description: str | None
+    lat: float
+    lon: float
+
+
 class StopStats(BaseModel):
     stop_id: str
     name: str

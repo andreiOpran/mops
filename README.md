@@ -136,6 +136,8 @@ npm run lint
 npm run build
 ```
 
+The UI uses Tailwind CSS and shadcn/ui (T-05). Components are copied into `src/components/ui/` (generated code, not linted); add one with `npx shadcn@latest add <name>` (e.g. `dialog`), then import it from `@/components/ui/<name>`. Design for a phone first: one column, and `sm:` classes for wider screens.
+
 ## Workflow
 
 - One branch per story or task (`feat/us-01-...`, `fix/...`, `docs/...`), merged through a Pull Request.
