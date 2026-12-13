@@ -102,7 +102,7 @@ Incluse în diagramă pentru imaginea completă; se creează doar dacă povești
 
 ## 5. Decizii
 
-Deciziile 2, 5, 6, 7 și 8 au fost luate de PO pe 16.11.2026 (necesare pentru US-02a și US-03), de confirmat de echipă la Sprint Planning (17.11.2026). Deciziile 1, 3 și 4 rămân deschise.
+Deciziile 2, 5, 6, 7 și 8 au fost luate de PO pe 16.11.2026 (necesare pentru US-02a și US-03), de confirmat de echipă la Sprint Planning (17.11.2026). Deciziile 1, 3 și 4 rămân deschise. Deciziile 9 și 10 au fost luate la implementarea US-06, de confirmat de echipă.
 
 1. **Pragul pentru goluri de date:** 60 s (propunere) sau altă valoare. *Deschis.*
 2. **Partiționarea:** ~~lunară~~ **deloc la început.** `arrivals` este un tabel simplu cu indexuri pe `(route_id, service_date)` și `(stop_id, service_date)`; partiționarea se adaugă când volumul o cere.
@@ -112,3 +112,5 @@ Deciziile 2, 5, 6, 7 și 8 au fost luate de PO pe 16.11.2026 (necesare pentru US
 6. **Pragul pentru pozițiile vechi (US-02a):** **120 s.** Pozițiile raportate de vehicul cu mai mult de 120 s înainte de interogare sunt ignorate.
 7. **Prioritatea US-02b:** pe o oră reală, doar ~1,7% din trecerile între stații sar o stație. **Decizie:** US-02b coboară după US-08 (Should).
 8. **Prima stație a unei curse (US-03):** vehiculele așteaptă la capăt și raportează `STOPPED_AT` mult înainte de plecare (pe o oră reală, mediana „întârzierii” la prima stație este de -8,5 min, până la -105 min). **Decizie:** prima stație (cel mai mic `stop_sequence` din orar) primește `feed_version_id` și `scheduled_at`, dar `delay_seconds` rămâne gol, deci nu intră în statistici. Întârzierea la plecarea din capăt este un story separat: US-17 (#32).
+9. **Stația din US-06:** căutarea întoarce peroane (de ex. 7 × „Piata Unirii”, deosebite prin stradă), iar stațiile părinte nu apar, pentru că nicio cursă nu oprește direct în ele. **Decizie:** statisticile unei stații sunt ale peronului ales, deci de regulă un singur sens pentru fiecare linie. Răspunde direct la întrebarea călătorului („linia mea, la stația mea”). Gruparea peroanelor unei stații (după `parent_stop_pk` sau după nume) rămâne o extensie posibilă.
+10. **Intervalul orar din US-06:** se filtrează după ora **programată** (ora Bucureștiului), nu după cea observată, cu începutul inclus și sfârșitul exclus; un interval ca 22:00-02:00 trece de miezul nopții. **Decizie:** un vehicul programat la 08:58 care sosește la 09:03 intră în intervalul 07:00-09:00, pentru că acesta este vehiculul pe care călătorul îl așteaptă în acel interval.

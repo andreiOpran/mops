@@ -1,23 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { lineStats, VEHICLE_LABELS, type LineStats } from './api.ts'
 import LineBadge from './LineBadge.tsx'
-
-// "+1,5 min" / "-0,8 min"
-function minutes(seconds: number): string {
-  const value = (seconds / 60).toLocaleString('ro-RO', { maximumFractionDigits: 1, minimumFractionDigits: 1 })
-  return `${seconds > 0 ? '+' : ''}${value} min`
-}
-
-const MAX_RANGE_DAYS = 366
-
-// Number of days from `from` to `to`, both included (ISO dates).
-function days(from: string, to: string): number {
-  return (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1
-}
-
-function percent(value: number): string {
-  return `${value.toLocaleString('ro-RO', { maximumFractionDigits: 1 })}%`
-}
+import { minutes, percent, rangeError as checkRange } from './format.ts'
 
 function LineStatsPage({ routeId }: { routeId: string }) {
   const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({})
@@ -43,17 +27,9 @@ function LineStatsPage({ routeId }: { routeId: string }) {
     const form = new FormData(event.currentTarget)
     const dateFrom = String(form.get('date_from'))
     const dateTo = String(form.get('date_to'))
-    // ISO dates compare correctly as strings.
-    if (dateFrom > dateTo) {
-      setRangeError('Data de început trebuie să fie înaintea datei de sfârșit.')
-      return
-    }
-    if (days(dateFrom, dateTo) > MAX_RANGE_DAYS) {
-      setRangeError(`Intervalul poate avea cel mult ${MAX_RANGE_DAYS} de zile.`)
-      return
-    }
-    setRangeError(null)
-    setRange({ dateFrom, dateTo })
+    const problem = checkRange(dateFrom, dateTo)
+    setRangeError(problem)
+    if (!problem) setRange({ dateFrom, dateTo })
   }
 
   const back = (

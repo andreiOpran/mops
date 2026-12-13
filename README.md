@@ -13,6 +13,14 @@ MOPS lab project: an open, continuously updated history of real delays for Bucha
 
 Requirements: Docker with Compose.
 
+Quick start (macOS / Linux / WSL / Git Bash): starts everything, imports the timetable and generates fake arrivals if the database has none; safe to run again.
+
+```bash
+./start.sh            # --no-fake: no fake arrivals, --test: also run the backend tests
+```
+
+Or step by step, as below:
+
 ```bash
 docker compose up --build
 ```
