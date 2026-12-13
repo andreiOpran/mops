@@ -136,11 +136,11 @@ def test_only_the_latest_schedule_version_is_searched(client, schedule, db_sessi
 
 
 def test_no_schedule_imported_returns_empty_results(client):
-    assert search(client, "41") == {"query": "41", "lines": [], "stops": []}
+    assert search(client, "41") == {"query": "41", "lines": [], "stops": [], "stations": []}
 
 
 def test_no_match_returns_empty_results(client, schedule):
-    assert search(client, "zzz") == {"query": "zzz", "lines": [], "stops": []}
+    assert search(client, "zzz") == {"query": "zzz", "lines": [], "stops": [], "stations": []}
 
 
 def test_query_is_trimmed(client, schedule):
@@ -151,7 +151,7 @@ def test_query_is_trimmed(client, schedule):
 
 
 def test_blank_query_returns_empty_results(client, schedule):
-    assert search(client, "   ") == {"query": "", "lines": [], "stops": []}
+    assert search(client, "   ") == {"query": "", "lines": [], "stops": [], "stations": []}
 
 
 def test_missing_query_is_rejected(client):

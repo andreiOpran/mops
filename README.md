@@ -73,6 +73,13 @@ docker compose exec backend python -m scripts.dev_fake_arrivals --clear
 - `--clear` removes all fake arrivals.
 - The script refuses to run once `arrivals` holds real data. Clear the fake arrivals before saving real ones: real arrivals for a trip and stop that already has a fake row are skipped.
 
+### Accounts
+
+Login uses a 15-minute access token and a 7-day session kept in an httpOnly cookie (decision 20 in `docs/model-date.md`). Locally the defaults work as they are; anywhere else set:
+
+- `JWT_SECRET`: a long random value (e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"`);
+- `COOKIE_SECURE=true`: the session cookie is then sent over HTTPS only.
+
 ### Run the tests
 
 The tests expect an empty database, so they use a separate `stb_test` database (create it once; recreate it after `docker compose down -v`):

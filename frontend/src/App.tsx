@@ -1,21 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BarChart3, BusFront, House, Map as MapIcon, Moon, Sun, type LucideIcon } from 'lucide-react'
+import { BarChart3, BusFront, House, Map as MapIcon, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ThemeContext } from '@/theme'
 import LineStatsPage from './LineStatsPage.tsx'
 import Search from './Search.tsx'
 import StopStatsPage from './StopStatsPage.tsx'
+import AccountProvider from './components/AccountProvider.tsx'
+import AccountPage from './pages/AccountPage.tsx'
 import HomePage from './pages/HomePage.tsx'
 import LinePage from './pages/LinePage.tsx'
 import MapPage from './pages/MapPage.tsx'
-import StopPage from './pages/StopPage.tsx'
+import StationPage from './pages/StationPage.tsx'
 
 // Hash routing.
 //   #/                      home: intro and search
 //   #/map                   map of all stops
-//   #/lines/<id>, #/stops/<id>                     traveller view, plain words
+//   #/lines/<id>, #/stations/<id>                  traveller view, plain words
+//   #/lines/<id>/at/<station>                       a line, opened from a station
 //   #/analysis, #/analysis/lines/<id>, #/analysis/stops/<id>   detailed statistics
+//   #/account               sign up / log in, or the account
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash || '#/')
   useEffect(() => {
@@ -26,12 +30,13 @@ function useHash(): string {
   return hash
 }
 
-type Section = 'home' | 'map' | 'analysis'
+type Section = 'home' | 'map' | 'analysis' | 'account'
 
 const NAV: { section: Section; href: string; label: string; icon: LucideIcon }[] = [
   { section: 'home', href: '#/', label: 'Acasă', icon: House },
   { section: 'map', href: '#/map', label: 'Hartă', icon: MapIcon },
   { section: 'analysis', href: '#/analysis', label: 'Analiză', icon: BarChart3 },
+  { section: 'account', href: '#/account', label: 'Cont', icon: UserRound },
 ]
 
 function route(hash: string): { section: Section; page: ReactNode; fullBleed?: boolean } {
@@ -40,8 +45,10 @@ function route(hash: string): { section: Section; page: ReactNode; fullBleed?: b
     return m ? decodeURIComponent(m[1]) : null
   }
   let id: string | null
-  if ((id = match(/^#\/analysis\/lines\/([^/]+)$/))) return { section: 'analysis', page: <LineStatsPage key={id} routeId={id} /> }
-  if ((id = match(/^#\/analysis\/stops\/([^/]+)$/))) return { section: 'analysis', page: <StopStatsPage key={id} stopId={id} /> }
+  if ((id = match(/^#\/analysis\/lines\/([^/]+)$/)))
+    return { section: 'analysis', page: <LineStatsPage key={id} routeId={id} /> }
+  if ((id = match(/^#\/analysis\/stops\/([^/]+)$/)))
+    return { section: 'analysis', page: <StopStatsPage key={id} stopId={id} /> }
   if (hash.startsWith('#/analysis')) {
     return {
       section: 'analysis',
@@ -56,10 +63,13 @@ function route(hash: string): { section: Section; page: ReactNode; fullBleed?: b
   const atStop = /^#\/lines\/([^/]+)\/at\/([^/]+)$/.exec(hash)
   if (atStop) {
     const [routeId, stopId] = [decodeURIComponent(atStop[1]), decodeURIComponent(atStop[2])]
-    return { section: 'home', page: <LinePage key={`${routeId}@${stopId}`} routeId={routeId} atStop={stopId} /> }
+    return { section: 'home', page: <LinePage key={`${routeId}@${stopId}`} routeId={routeId} atStation={stopId} /> }
   }
   if ((id = match(/^#\/lines\/([^/]+)$/))) return { section: 'home', page: <LinePage key={id} routeId={id} /> }
-  if ((id = match(/^#\/stops\/([^/]+)$/))) return { section: 'home', page: <StopPage key={id} stopId={id} /> }
+  if ((id = match(/^#\/stations\/([^/]+)$/))) return { section: 'home', page: <StationPage key={id} stationId={id} /> }
+  // a single platform: its detailed analysis
+  if ((id = match(/^#\/stops\/([^/]+)$/))) return { section: 'analysis', page: <StopStatsPage key={id} stopId={id} /> }
+  if (hash.startsWith('#/account')) return { section: 'account', page: <AccountPage /> }
   if (hash.startsWith('#/map')) return { section: 'map', page: <MapPage />, fullBleed: true }
   return { section: 'home', page: <HomePage /> }
 }
@@ -98,61 +108,63 @@ function App() {
 
   return (
     <ThemeContext.Provider value={theme}>
-    <div className="flex h-dvh flex-col bg-page">
-      <header className="z-[1100] shrink-0 border-b bg-background">
-        <div className={cn(COLUMN, 'flex h-14 items-center gap-4')}>
-          <a href="#/" className="flex items-center gap-2 font-semibold">
-            <BusFront className="size-5" />
-            Întârzieri STB
-          </a>
-          <nav className="ml-auto hidden gap-1 md:flex">
+      <AccountProvider>
+        <div className="flex h-dvh flex-col bg-page">
+          <header className="z-[1100] shrink-0 border-b bg-background">
+            <div className={cn(COLUMN, 'flex h-14 items-center gap-4')}>
+              <a href="#/" className="flex items-center gap-2 font-semibold">
+                <BusFront className="size-5" />
+                Întârzieri STB
+              </a>
+              <nav className="ml-auto hidden gap-1 md:flex">
+                {NAV.map((item) => (
+                  <a
+                    key={item.section}
+                    href={item.href}
+                    className={cn(
+                      'flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors',
+                      item.section === section ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    <item.icon className="size-4" />
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={theme.toggle}
+                aria-label={theme.dark ? 'Temă luminoasă' : 'Temă întunecată'}
+                className="ml-auto md:ml-0"
+              >
+                {theme.dark ? <Sun /> : <Moon />}
+              </Button>
+            </div>
+          </header>
+
+          <main ref={main} className={cn('relative min-h-0 flex-1', fullBleed ? 'overflow-hidden' : 'overflow-y-auto')}>
+            {fullBleed ? page : <div className={cn(COLUMN, 'py-5 pb-10')}>{page}</div>}
+          </main>
+
+          {/* phones: tab bar at the bottom, within thumb reach */}
+          <nav className="z-[1100] grid shrink-0 grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
             {NAV.map((item) => (
               <a
                 key={item.section}
                 href={item.href}
                 className={cn(
-                  'flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors',
-                  item.section === section ? 'bg-muted font-medium' : 'text-muted-foreground hover:text-foreground',
+                  'flex flex-col items-center gap-0.5 py-2 text-xs',
+                  item.section === section ? 'font-medium text-foreground' : 'text-muted-foreground',
                 )}
               >
-                <item.icon className="size-4" />
+                <item.icon className="size-5" />
                 {item.label}
               </a>
             ))}
           </nav>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={theme.toggle}
-            aria-label={theme.dark ? 'Temă luminoasă' : 'Temă întunecată'}
-            className="ml-auto md:ml-0"
-          >
-            {theme.dark ? <Sun /> : <Moon />}
-          </Button>
         </div>
-      </header>
-
-      <main ref={main} className={cn('relative min-h-0 flex-1', fullBleed ? 'overflow-hidden' : 'overflow-y-auto')}>
-        {fullBleed ? page : <div className={cn(COLUMN, 'py-5 pb-10')}>{page}</div>}
-      </main>
-
-      {/* phones: tab bar at the bottom, within thumb reach */}
-      <nav className="z-[1100] grid shrink-0 grid-cols-3 border-t bg-background pb-[env(safe-area-inset-bottom)] md:hidden">
-        {NAV.map((item) => (
-          <a
-            key={item.section}
-            href={item.href}
-            className={cn(
-              'flex flex-col items-center gap-0.5 py-2 text-xs',
-              item.section === section ? 'font-medium text-foreground' : 'text-muted-foreground',
-            )}
-          >
-            <item.icon className="size-5" />
-            {item.label}
-          </a>
-        ))}
-      </nav>
-    </div>
+      </AccountProvider>
     </ThemeContext.Provider>
   )
 }

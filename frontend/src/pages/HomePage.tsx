@@ -4,13 +4,13 @@ import { Maximize2 } from 'lucide-react'
 import SearchBox from '@/components/SearchBox'
 import StopDots from '@/components/StopDots'
 import TransitBackdrop from '@/components/TransitBackdrop'
-import { useStops } from '@/stops'
+import { useStations } from '@/stations'
 
 const BUCHAREST: [number, number] = [44.4325, 26.1039]
 
 // A still view of the stop map; the whole card opens the full map.
 function MapPreview() {
-  const { stops } = useStops()
+  const { stations } = useStations()
   return (
     <a
       href="#/map"
@@ -34,7 +34,7 @@ function MapPreview() {
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        {stops && <StopDots stops={stops} zoom={12} />}
+        {stations && <StopDots stations={stations} zoom={12} />}
       </MapContainer>
       <span className="absolute bottom-3 left-3 z-[1000] inline-flex items-center gap-2 rounded-lg bg-background/90 px-3 py-2 text-sm font-medium shadow-md backdrop-blur transition-colors group-hover:bg-background">
         <Maximize2 className="size-4" />
