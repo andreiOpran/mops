@@ -5,7 +5,7 @@ export type Bar = {
   label: string
   // Text under the bar; '' leaves it out so dense axes do not collide.
   tick: string
-  // Mean delay in seconds; null = no observation.
+  // Plotted value (by default a mean delay in seconds); null = no observation.
   value: number | null
   count: number
   highlighted: boolean
@@ -20,8 +20,17 @@ const BAR = '#8c959f'
 const HIGHLIGHT = '#0969da'
 const INK = '#59636e'
 
-// Mean delay per bucket, from a zero line: early arrivals go below it.
-function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
+type Props = {
+  title: string
+  bars: Bar[]
+  // How a value is written (axis, tooltip, table); default: "+1,5 min".
+  format?: (value: number) => string
+  // Header of the value column in the table.
+  valueLabel?: string
+}
+
+// One value per bucket, from a zero line: negative values (early arrivals) go below it.
+function BarChart({ title, bars, format = minutes, valueLabel = 'Întârziere medie' }: Props) {
   const values = bars.flatMap((bar) => (bar.value === null ? [] : [bar.value]))
   const top = Math.max(0, ...values)
   const bottom = Math.min(0, ...values)
@@ -31,7 +40,7 @@ function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
   const y = (value: number) => PAD.top + ((top - value) / span) * plotHeight
   const band = plotWidth / bars.length
   const describe = (bar: Bar) =>
-    bar.value === null ? `${bar.label}: fără date` : `${bar.label}: ${minutes(bar.value)} (${bar.count} observații)`
+    bar.value === null ? `${bar.label}: fără date` : `${bar.label}: ${format(bar.value)} (${bar.count} observații)`
 
   return (
     <figure>
@@ -41,7 +50,7 @@ function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
           .filter((value, i) => i === 1 || Math.abs(y(value) - y(0)) >= 14) // no label on top of zero's
           .map((value) => (
           <text key={value} x={PAD.left - 6} y={y(value)} textAnchor="end" dominantBaseline="middle" fontSize={11} fill={INK}>
-            {minutes(value)}
+            {format(value)}
           </text>
         ))}
         {bars.map((bar, i) => {
@@ -81,7 +90,7 @@ function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
           <thead>
             <tr>
               <th>Interval</th>
-              <th>Întârziere medie</th>
+              <th>{valueLabel}</th>
               <th>Observații</th>
             </tr>
           </thead>
@@ -89,7 +98,7 @@ function BarChart({ title, bars }: { title: string; bars: Bar[] }) {
             {bars.map((bar) => (
               <tr key={bar.label}>
                 <td>{bar.highlighted ? <strong>{bar.label}</strong> : bar.label}</td>
-                <td>{bar.value === null ? '—' : minutes(bar.value)}</td>
+                <td>{bar.value === null ? '—' : format(bar.value)}</td>
                 <td>{bar.count.toLocaleString('ro-RO')}</td>
               </tr>
             ))}

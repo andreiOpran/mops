@@ -1,5 +1,5 @@
 """Delay statistics of a line over a range of service days: per direction
-(US-05) and by hour of day / day of week (US-07).
+(US-05), by hour of day / day of week (US-07) and their distribution (US-08).
 
 Computed by PostgreSQL on the (route_id, service_date) index.
 """
@@ -14,14 +14,16 @@ from app.db import get_session
 from app.models import Arrival, Route, Trip
 from app.schemas.lines import (
     NO_DATA_MESSAGE,
+    DelayBin,
     DirectionStats,
     HourDelay,
+    LineDistribution,
     LinePatterns,
     LineStats,
     WeekdayDelay,
 )
 from app.stats import date_range, delay_columns, delay_stats
-from app.transit import BUCHAREST, vehicle_type
+from app.transit import BUCHAREST, ON_TIME_MAX_SECONDS, ON_TIME_MIN_SECONDS, vehicle_type
 
 router = APIRouter(prefix="/api/lines", tags=["lines"])
 
@@ -94,17 +96,94 @@ def _mean_delay_by(session: Session, bucket, route_id: str, date_from: date, dat
     """Observation count and mean delay per value of `bucket` (an integer expression)."""
     rows = session.execute(
         select(bucket.label("bucket"), func.count().label("observations"), func.avg(Arrival.delay_seconds))
-        .where(
-            Arrival.route_id == route_id,
-            Arrival.service_date.between(date_from, date_to),
-            Arrival.delay_seconds.is_not(None),
-        )
+        .where(*_line_arrivals(route_id, date_from, date_to))
         .group_by(bucket)
     )
     return {
         int(bucket_value): {"observation_count": observations, "mean_delay_seconds": float(mean)}
         for bucket_value, observations, mean in rows
     }
+
+
+# Histogram: 1-minute bins from -10 to +30 min; the tails go into two
+# open-ended edge bins so a single 45-minute delay does not stretch the chart.
+BIN_SECONDS = 60
+FIRST_BIN_MINUTE = -10
+LAST_BIN_MINUTE = 30  # the ">= +30 min" bin
+
+
+@router.get("/{route_id}/distribution")
+def line_distribution(
+    route_id: str,
+    date_from: date | None = Query(None, description="First service day (default: 6 days before date_to)"),
+    date_to: date | None = Query(None, description="Last service day, included (default: today)"),
+    session: Session = Depends(get_session),
+) -> LineDistribution:
+    """Delays in 1-minute bins and the share of early / on-time / late
+    arrivals, both directions together."""
+    route = _latest_route(session, route_id)
+    if route is None:
+        raise HTTPException(404, "Linia nu există.")
+    date_from, date_to = date_range(date_from, date_to)
+    arrivals = _line_arrivals(route_id, date_from, date_to)
+
+    delay = Arrival.delay_seconds
+    # Minute of the delay, floored (-1 s is in the -1 bin); the edge bins are
+    # FIRST_BIN_MINUTE - 1 and LAST_BIN_MINUTE.
+    minute = func.least(
+        func.greatest(func.floor(delay / float(BIN_SECONDS)), FIRST_BIN_MINUTE - 1), LAST_BIN_MINUTE
+    )
+    counts = {
+        int(bin_minute): count
+        for bin_minute, count in session.execute(
+            select(minute, func.count()).where(*arrivals).group_by(minute)
+        )
+    }
+    # The categories come from the exact delays: the +3 min bin holds both
+    # on-time (180 s) and late (181-239 s) arrivals.
+    total, early, on_time = session.execute(
+        select(
+            func.count(),
+            func.count().filter(delay < ON_TIME_MIN_SECONDS),
+            func.count().filter(delay.between(ON_TIME_MIN_SECONDS, ON_TIME_MAX_SECONDS)),
+        ).where(*arrivals)
+    ).one()
+
+    def pct(count: int) -> float:
+        return 100 * count / total if total else 0.0
+
+    return LineDistribution(
+        route_id=route.route_id,
+        short_name=route.short_name,
+        vehicle_type=vehicle_type(route.route_type),
+        color=route.color,
+        date_from=date_from,
+        date_to=date_to,
+        observation_count=total,
+        early_pct=pct(early) if total else None,
+        on_time_pct=pct(on_time) if total else None,
+        late_pct=pct(total - early - on_time) if total else None,
+        bins=[
+            DelayBin(
+                from_seconds=None if m < FIRST_BIN_MINUTE else m * BIN_SECONDS,
+                to_seconds=None if m == LAST_BIN_MINUTE else (m + 1) * BIN_SECONDS,
+                count=counts.get(m, 0),
+                pct=pct(counts.get(m, 0)),
+            )
+            for m in range(FIRST_BIN_MINUTE - 1, LAST_BIN_MINUTE + 1)
+        ],
+        message=None if total else NO_DATA_MESSAGE,
+    )
+
+
+def _line_arrivals(route_id: str, date_from: date, date_to: date) -> list:
+    """Filters: the line's arrivals in the range that have a delay."""
+    return [
+        Arrival.route_id == route_id,
+        Arrival.service_date.between(date_from, date_to),
+        # Detected but not yet matched to the timetable: no delay to count.
+        Arrival.delay_seconds.is_not(None),
+    ]
 
 
 def _latest_route(session: Session, route_id: str) -> Route | None:

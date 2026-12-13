@@ -102,7 +102,7 @@ Incluse în diagramă pentru imaginea completă; se creează doar dacă povești
 
 ## 5. Decizii
 
-Deciziile 2, 5, 6, 7 și 8 au fost luate de PO pe 16.11.2026 (necesare pentru US-02a și US-03), de confirmat de echipă la Sprint Planning (17.11.2026). Deciziile 1, 3 și 4 rămân deschise. Deciziile 9 și 10 (US-06), 11 și 12 (US-07) au fost luate la implementare, de confirmat de echipă.
+Deciziile 2, 5, 6, 7 și 8 au fost luate de PO pe 16.11.2026 (necesare pentru US-02a și US-03), de confirmat de echipă la Sprint Planning (17.11.2026). Deciziile 1, 3 și 4 rămân deschise. Deciziile 9 și 10 (US-06), 11 și 12 (US-07), 13 și 14 (US-08) au fost luate la implementare, de confirmat de echipă.
 
 1. **Pragul pentru goluri de date:** 60 s (propunere) sau altă valoare. *Deschis.*
 2. **Partiționarea:** ~~lunară~~ **deloc la început.** `arrivals` este un tabel simplu cu indexuri pe `(route_id, service_date)` și `(stop_id, service_date)`; partiționarea se adaugă când volumul o cere.
@@ -116,3 +116,5 @@ Deciziile 2, 5, 6, 7 și 8 au fost luate de PO pe 16.11.2026 (necesare pentru US
 10. **Intervalul orar din US-06:** se filtrează după ora **programată** (ora Bucureștiului), nu după cea observată, cu începutul inclus și sfârșitul exclus; un interval ca 22:00-02:00 trece de miezul nopții. **Decizie:** un vehicul programat la 08:58 care sosește la 09:03 intră în intervalul 07:00-09:00, pentru că acesta este vehiculul pe care călătorul îl așteaptă în acel interval.
 11. **Ziua săptămânii din US-07:** se ia din ziua de serviciu (`service_date`), nu din data calendaristică a orei programate, pentru că orarul are servicii pe zile (lucrătoare / weekend). O cursă din serviciul de vineri programată sâmbătă la 00:30 intră la vineri, ora 0. Ora se ia, ca în decizia 10, din ora programată (ora Bucureștiului).
 12. **Ora de vârf din US-07:** ora cu cea mai mare întârziere medie dintre orele cu date, fără un număr minim de observații; la egalitate câștigă ora mai devreme. Fiecare bară arată numărul de observații, deci o oră cu puține date se poate recunoaște. **Decizie:** un prag minim (ex. 20 de observații) se adaugă doar dacă datele reale arată că este nevoie.
+13. **Intervalul histogramei din US-08:** intervale de un minut, `[k min, k+1 min)`, de la -10 la +30 min; restul se adună în două intervale de capăt („< -10 min” și „≥ +30 min”), ca o singură întârziere de 45 min să nu lungească graficul. **Decizie:** limitele sunt constante în `app/routers/lines.py` și se pot schimba dacă datele reale o cer. Linia este analizată pe ambele sensuri împreună, ca în US-07.
+14. **Marginea „la timp” din US-08:** intervalul +3…+4 min conține atât +180 s (la timp) cât și 181-239 s (întârziere). **Decizie:** procentele mai devreme / la timp / cu întârziere se calculează din întârzierile exacte, deci sunt corecte; în grafic sunt evidențiate doar intervalele aflate în întregime în fereastra „la timp” (-1…+3 min).
