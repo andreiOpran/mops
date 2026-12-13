@@ -11,6 +11,8 @@ from app.transit import ON_TIME_MAX_SECONDS, ON_TIME_MIN_SECONDS, today
 DEFAULT_RANGE_DAYS = 7
 # Every request sorts all arrivals in the range (median, p90): cap it at a year.
 MAX_RANGE_DAYS = 366
+# Without a line or a stop, the whole network: hundreds of thousands of arrivals a day.
+MAX_NETWORK_DAYS = 31
 
 
 def date_range(date_from: date | None, date_to: date | None) -> tuple[date, date]:
