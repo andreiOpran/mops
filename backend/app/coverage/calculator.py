@@ -28,6 +28,9 @@ LISTED_GAP = timedelta(minutes=5)
 
 @dataclass(frozen=True)
 class Period:
+    """Times in UTC: Python subtracts two Bucharest times by the clock on the
+    wall, ignoring the hour added or removed when the clock changes."""
+
     started_at: datetime
     ended_at: datetime
 
@@ -75,7 +78,7 @@ def daily_uptime(periods: Sequence[Period], date_from: date, date_to: date) -> d
 
 
 def _uptime(periods: Sequence[Period], day: date) -> float | None:
-    start, end = _midnight(day), _midnight(day + timedelta(days=1))
+    start, end = day_bounds(day)
     if not periods or end <= periods[0].started_at or start >= periods[-1].ended_at:
         return None
     end = min(end, periods[-1].ended_at)
@@ -86,6 +89,7 @@ def _uptime(periods: Sequence[Period], day: date) -> float | None:
     return 100 * collected / (end - start)
 
 
-def _midnight(day: date) -> datetime:
-    """The start of a Bucharest day, in UTC: subtracting local times ignores clock changes."""
-    return datetime.combine(day, time(), BUCHAREST).astimezone(UTC)
+def day_bounds(day: date) -> tuple[datetime, datetime]:
+    """Start and end of a Bucharest day, in UTC (a day can have 23 or 25 hours)."""
+    start, end = (datetime.combine(d, time(), BUCHAREST) for d in (day, day + timedelta(days=1)))
+    return start.astimezone(UTC), end.astimezone(UTC)

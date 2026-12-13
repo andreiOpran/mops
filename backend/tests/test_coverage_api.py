@@ -85,6 +85,25 @@ def test_the_first_and_last_moment_of_the_collection(client, db_session):
     assert body["collected_until"] == "2026-11-25T06:00:00+02:00"
 
 
+def test_the_hour_repeated_when_the_clock_changes_is_counted(client, db_session):
+    # 25 October 2026 has 25 hours: at 04:00 (UTC+3) the clock goes back to 03:00 (UTC+2)
+    start = datetime(2026, 10, 24, 21, 0, tzinfo=UTC)
+    add_periods(
+        db_session,
+        (start - timedelta(hours=2), start),
+        (start + timedelta(hours=2), start + timedelta(hours=10)),  # 02:00 to 09:00: 8 hours
+        (start + timedelta(hours=13), start + timedelta(hours=30)),  # from 12:00
+    )
+
+    body = get(client, "2026-10-25", "2026-10-25")
+
+    assert body["days"] == [{"day": "2026-10-25", "uptime_pct": 80.0}]
+    assert [(gap["started_at"], gap["ended_at"]) for gap in body["gaps"]] == [
+        ("2026-10-25T00:00:00+03:00", "2026-10-25T02:00:00+03:00"),
+        ("2026-10-25T09:00:00+02:00", "2026-10-25T12:00:00+02:00"),
+    ]
+
+
 def test_days_outside_the_collection_are_unknown(client, db_session):
     add_periods(db_session, (hour(0), hour(24)))
 
