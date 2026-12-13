@@ -10,6 +10,9 @@ Acceptance criteria:
   AC4  Reprocessing the same period gives the same arrivals.
   AC5  The time is kept between the two observations around the skipped stop:
        the vehicle cannot have been there before the first or after the second.
+  AC6  A stop the vehicle was heading to before it went unseen for more than
+       60 s is timed the same way: the next position can come many minutes
+       after the stop.
 """
 
 from datetime import UTC, date, datetime, timedelta
@@ -169,3 +172,56 @@ def test_a_stale_position_does_not_skip_stops():
     detector.add_estimates([est(35, at(20))])
 
     assert detector.process(at(600), [obs(36, at(60))]) == []
+
+
+# --- AC6: the stop before a long time without positions --------------------------------
+
+
+def unseen(seconds: int, estimates: list[StopEstimate], status: VehicleStatus = IN_TRANSIT, next_stop: int = 35):
+    """The vehicle is at / heading to stop 34 at 0 s, then not seen for `seconds`."""
+    detector = ArrivalDetector()
+    arrivals = detector.process(at(0), [obs(34, at(0), status)])
+    detector.add_estimates(estimates)
+    return arrivals + detector.process(at(seconds), [obs(next_stop, at(seconds))])
+
+
+def summary(arrivals) -> list[tuple[int, ArrivalMethod, datetime]]:
+    return [(a.stop_sequence, a.method, a.observed_at) for a in arrivals]
+
+
+def test_the_stop_before_a_long_gap_gets_the_estimated_time():
+    # without the estimate it would be recorded 30 minutes late
+    arrivals = unseen(1800, [est(34, at(45))])
+
+    assert summary(arrivals) == [(34, ESTIMATE, at(45))]
+    assert arrivals[0].stop_id == "S34"
+
+
+def test_after_a_long_gap_the_estimate_is_limited_too():
+    assert summary(unseen(300, [est(34, at(900))])) == [(34, ESTIMATE, at(300))]
+    assert summary(unseen(300, [est(34, at(-90))])) == [(34, ESTIMATE, at(0))]
+
+
+def test_after_a_long_gap_times_do_not_go_back_between_stops():
+    arrivals = unseen(600, [est(34, at(45)), est(35, at(120)), est(36, at(200))], next_stop=37)
+
+    assert summary(arrivals) == [
+        (34, ESTIMATE, at(45)),
+        (35, ESTIMATE, at(120)),
+        (36, ESTIMATE, at(200)),
+    ]
+
+
+def test_up_to_60_seconds_the_next_position_is_used():
+    advance = ArrivalMethod.SEQUENCE_ADVANCE
+
+    assert summary(unseen(60, [est(34, at(20))])) == [(34, advance, at(60))]
+    assert summary(unseen(61, [est(34, at(20))])) == [(34, ESTIMATE, at(20))]
+
+
+def test_after_a_long_gap_without_an_estimate_the_next_position_is_used():
+    assert summary(unseen(300, [])) == [(34, ArrivalMethod.SEQUENCE_ADVANCE, at(300))]
+
+
+def test_a_stop_already_seen_is_not_changed_by_a_long_gap():
+    assert summary(unseen(300, [est(34, at(45))], status=STOPPED)) == [(34, ArrivalMethod.STOPPED_AT, at(0))]
