@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BarChart3, BusFront, House, Map as MapIcon, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { BarChart3, BusFront, CalendarCheck, ChevronRight, House, Map as MapIcon, Moon, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ThemeContext } from '@/theme'
+import CoveragePage from './CoveragePage.tsx'
 import LineStatsPage from './LineStatsPage.tsx'
 import Search from './Search.tsx'
 import StopStatsPage from './StopStatsPage.tsx'
@@ -19,6 +20,7 @@ import StationPage from './pages/StationPage.tsx'
 //   #/lines/<id>, #/stations/<id>                  traveller view, plain words
 //   #/lines/<id>/at/<station>                       a line, opened from a station
 //   #/analysis, #/analysis/lines/<id>, #/analysis/stops/<id>   detailed statistics
+//   #/analysis/coverage                        when the data was collected
 //   #/account               sign up / log in, or the account
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash || '#/')
@@ -49,6 +51,7 @@ function route(hash: string): { section: Section; page: ReactNode; fullBleed?: b
     return { section: 'analysis', page: <LineStatsPage key={id} routeId={id} /> }
   if ((id = match(/^#\/analysis\/stops\/([^/]+)$/)))
     return { section: 'analysis', page: <StopStatsPage key={id} stopId={id} /> }
+  if (hash === '#/analysis/coverage') return { section: 'analysis', page: <CoveragePage /> }
   if (hash.startsWith('#/analysis')) {
     return {
       section: 'analysis',
@@ -56,6 +59,17 @@ function route(hash: string): { section: Section; page: ReactNode; fullBleed?: b
         <div className="space-y-4">
           <h1 className="text-xl font-semibold">Analiză detaliată</h1>
           <Search base="/analysis" />
+          <a
+            href="#/analysis/coverage"
+            className="flex min-h-14 items-center gap-3 rounded-xl border bg-card px-4 py-3 hover:bg-muted/60 active:bg-muted"
+          >
+            <CalendarCheck className="size-5 shrink-0 text-muted-foreground" />
+            <span>
+              <span className="block font-medium">Acoperirea datelor</span>
+              <span className="block text-sm text-muted-foreground">Când au fost colectate datele și ce goluri există</span>
+            </span>
+            <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
+          </a>
         </div>
       ),
     }
