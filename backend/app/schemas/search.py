@@ -2,6 +2,7 @@
 
 from pydantic import BaseModel
 
+from app.schemas.stations import StationPoint
 from app.transit import VehicleType
 
 
@@ -26,4 +27,7 @@ class StopResult(BaseModel):
 class SearchResponse(BaseModel):
     query: str
     lines: list[LineResult]
+    # Every matching platform (for detailed analysis)...
     stops: list[StopResult]
+    # ...and the stations they belong to, each once (for travellers).
+    stations: list[StationPoint]

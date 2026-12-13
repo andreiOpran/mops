@@ -11,8 +11,11 @@ from sqlalchemy import Select, case, func, literal, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models import FeedVersion, Route, Stop, StopTime, Trip
+from app.models import FeedVersion, Route, Stop, Trip
+from app.routers.stations import point
 from app.schemas.search import LineResult, SearchResponse, StopResult
+from app.schemas.stations import StationPoint
+from app.stations import served_by_surface_transport, station_of
 from app.transit import METRO, vehicle_type
 
 router = APIRouter(prefix="/api", tags=["search"])
@@ -29,12 +32,25 @@ def search(
     query = q.strip()
     feed_id = session.scalar(select(func.max(FeedVersion.id)))
     if not query or feed_id is None:
-        return SearchResponse(query=query, lines=[], stops=[])
+        return SearchResponse(query=query, lines=[], stops=[], stations=[])
+    stops = _search_stops(session, feed_id, query)
     return SearchResponse(
         query=query,
         lines=_search_lines(session, feed_id, query),
-        stops=_search_stops(session, feed_id, query),
+        stops=stops,
+        stations=_stations_of(session, stops),
     )
+
+
+def _stations_of(session: Session, stops: list[StopResult]) -> list[StationPoint]:
+    """The stations of the matching platforms, each once, in the order found."""
+    by_stop = station_of(session)
+    seen: dict[str, StationPoint] = {}
+    for stop in stops:
+        station = by_stop.get(stop.stop_id)
+        if station and station.station_id not in seen:
+            seen[station.station_id] = point(station)
+    return list(seen.values())
 
 
 def _search_lines(session: Session, feed_id: int, query: str) -> list[LineResult]:
@@ -128,22 +144,3 @@ def _search_stops(session: Session, feed_id: int, query: str) -> list[StopResult
 
 def _escape_like(value: str) -> str:
     return value.replace("\\", r"\\").replace("%", r"\%").replace("_", r"\_")
-
-
-def served_by_surface_transport():
-    """At least one bus / tram / trolleybus trip stops here.
-
-    A correlated LIMIT 1 instead of EXISTS: with EXISTS, PostgreSQL hash-joins
-    all of stop_times (~0.9 s) for short queries such as "a".
-    """
-    return (
-        select(literal(True))
-        .select_from(StopTime)
-        .join(Trip, Trip.id == StopTime.trip_pk)
-        .join(Route, Route.id == Trip.route_pk)
-        .where(StopTime.stop_pk == Stop.id, Route.route_type != METRO)
-        .limit(1)
-        .correlate(Stop)
-        .scalar_subquery()
-        .is_(True)
-    )

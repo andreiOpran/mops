@@ -8,15 +8,15 @@ import { pinColors, useTheme } from '@/theme'
 
 type Props = {
   routeId: string
-  // The stop the traveller came from, marked on the route.
-  highlightStopId?: string
+  // The platforms of the station the traveller came from, marked on the route.
+  highlightStopIds?: string[]
 }
 
 // A still, framed map of one line: its route in the line's colour, its stops,
 // the two ends a little larger. The view is fitted to the route, so long and
 // short lines both fill the frame. Stops are joined by straight segments (the
 // timetable's street shapes are not imported).
-function LineRouteMap({ routeId, highlightStopId }: Props) {
+function LineRouteMap({ routeId, highlightStopIds = [] }: Props) {
   const { dark } = useTheme()
   const [path, setPath] = useState<LinePath | null>(null)
 
@@ -38,7 +38,7 @@ function LineRouteMap({ routeId, highlightStopId }: Props) {
   const pin = pinColors(dark)
   const bounds: LatLngBoundsExpression = stops.map((s) => [s.lat, s.lon])
   const ends = unique(path.directions.flatMap((d) => (d.stops.length ? [d.stops[0], d.stops[d.stops.length - 1]] : [])))
-  const highlighted = stops.find((s) => s.stop_id === highlightStopId)
+  const highlighted = stops.filter((s) => highlightStopIds.includes(s.stop_id))
   const surface = dark ? '#3a3a3a' : '#ffffff'
 
   return (
@@ -84,13 +84,14 @@ function LineRouteMap({ routeId, highlightStopId }: Props) {
             pathOptions={{ color, weight: 3, fillColor: surface, fillOpacity: 1 }}
           />
         ))}
-        {highlighted && (
+        {highlighted.map((s) => (
           <CircleMarker
-            center={[highlighted.lat, highlighted.lon]}
+            key={`here-${s.stop_id}`}
+            center={[s.lat, s.lon]}
             radius={8}
             pathOptions={{ color: pin.stroke, weight: 3, fillColor: pin.fill, fillOpacity: 1 }}
           />
-        )}
+        ))}
       </MapContainer>
     </div>
   )

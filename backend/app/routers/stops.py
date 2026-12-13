@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.models import Arrival, FeedVersion, Route, Stop, StopTime, Trip
-from app.routers.search import served_by_surface_transport
+from app.stations import served_by_surface_transport
 from app.schemas.lines import NO_DATA_MESSAGE
 from app.schemas.stops import DelayStats, MapStop, StopLineStats, StopStats
 from app.stats import date_range, delay_columns, delay_stats

@@ -1,8 +1,8 @@
 import { CircleMarker } from 'react-leaflet'
-import type { MapStop } from '@/api'
+import type { StationPoint } from '@/api'
 import { pinColors, useTheme } from '@/theme'
 
-// Pins stay small when zoomed out (thousands of stops) and grow as the map zooms in.
+// Pins stay small when zoomed out (about 1 900 stations) and grow as the map zooms in.
 function pinRadius(zoom: number): number {
   if (zoom <= 12) return 2
   if (zoom <= 13) return 2.75
@@ -11,24 +11,25 @@ function pinRadius(zoom: number): number {
 }
 
 type Props = {
-  stops: MapStop[]
+  stations: StationPoint[]
   zoom: number
   selectedId?: string
-  onSelect?: (stop: MapStop) => void
+  onSelect?: (station: StationPoint) => void
 }
 
-function StopDots({ stops, zoom, selectedId, onSelect }: Props) {
+// One pin per station.
+function StopDots({ stations, zoom, selectedId, onSelect }: Props) {
   const { dark } = useTheme()
   const colors = pinColors(dark)
   const radius = pinRadius(zoom)
   return (
     <>
-      {stops.map((stop) => {
-        const active = stop.stop_id === selectedId
+      {stations.map((station) => {
+        const active = station.station_id === selectedId
         return (
           <CircleMarker
-            key={stop.stop_id}
-            center={[stop.lat, stop.lon]}
+            key={station.station_id}
+            center={[station.lat, station.lon]}
             radius={active ? 7.5 : radius}
             interactive={Boolean(onSelect)}
             pathOptions={{
@@ -37,7 +38,7 @@ function StopDots({ stops, zoom, selectedId, onSelect }: Props) {
               fillColor: active ? colors.selected : colors.fill,
               fillOpacity: 0.95,
             }}
-            eventHandlers={onSelect ? { click: () => onSelect(stop) } : undefined}
+            eventHandlers={onSelect ? { click: () => onSelect(station) } : undefined}
           />
         )
       })}
