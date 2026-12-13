@@ -57,6 +57,7 @@ def stop_stats(
     ),
     session: Session = Depends(get_session),
 ) -> StopStats:
+    """Delay statistics of one platform, in total and for each line."""
     stop = _latest_stop(session, stop_id)
     if stop is None:
         raise HTTPException(404, "Stația nu există.")

@@ -26,7 +26,7 @@ docker compose up --build
 ```
 
 - Web app: http://localhost:5173
-- API docs (OpenAPI): http://localhost:8000/docs
+- API docs (OpenAPI): http://localhost:8000/api/docs
 - Health check: http://localhost:8000/api/health
 
 The backend and frontend folders are mounted into the containers, so code changes reload automatically.
@@ -79,6 +79,21 @@ Login uses a 15-minute access token and a 7-day session kept in an httpOnly cook
 
 - `JWT_SECRET`: a long random value (e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"`);
 - `COOKIE_SECURE=true`: the session cookie is then sent over HTTPS only.
+
+### Public API
+
+The statistics and the recorded arrivals can be read by any script, without an account (US-16). The documentation is at `/api/docs`.
+
+```bash
+curl "http://localhost:8000/api/arrivals?route_id=57&date_from=2026-12-07&date_to=2026-12-07"
+```
+
+`GET /api/arrivals` returns pages of at most 1000: repeat the request with `cursor` set to the `next_cursor` received, until it is `null`.
+
+Each IP address can make 120 requests a minute, the web app included:
+
+- `RATE_LIMIT_PER_MINUTE` changes the limit;
+- `FORWARDED_ALLOW_IPS` must name the proxy in front of the backend (`*` when only the proxy can reach it). Without it, all visitors behind the proxy count as one.
 
 ### Run the tests
 

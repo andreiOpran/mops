@@ -85,6 +85,14 @@ def test_ipv6_addresses_of_one_network_count_together(three):
     assert three.hit("2001:db8:1:2::1") is None
 
 
+def test_ipv4_addresses_written_as_ipv6_stay_separate(three):
+    for _ in range(4):
+        three.hit(f"::ffff:{ANA}")
+
+    assert three.hit(ANA) is not None  # the same client
+    assert three.hit(f"::ffff:{DAN}") is None
+
+
 def test_addresses_not_seen_for_a_minute_are_forgotten(three, clock):
     for n in range(200):
         three.hit(f"10.0.0.{n}")

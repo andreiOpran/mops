@@ -1,4 +1,4 @@
-// Types and calls for the backend API (see http://localhost:8000/docs).
+// Types and calls for the backend API (see http://localhost:8000/api/docs).
 
 export type VehicleType = 'tram' | 'bus' | 'trolleybus' | 'other'
 
@@ -47,6 +47,7 @@ export const VEHICLE_LABELS: Record<VehicleType, string> = {
 
 export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal })
+  if (response.status === 429) throw new Error('Prea multe cereri. Așteptați un minut și încercați din nou.')
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`)
   }

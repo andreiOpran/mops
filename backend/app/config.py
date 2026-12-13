@@ -14,5 +14,8 @@ class Settings(BaseSettings):
     # The refresh cookie travels over HTTPS only; off for local http.
     cookie_secure: bool = False
 
+    # API requests per IP address and minute (the web app uses the same API).
+    rate_limit_per_minute: int = 120
+
 
 settings = Settings()

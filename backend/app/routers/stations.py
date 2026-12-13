@@ -53,6 +53,7 @@ def station_stats(
     ),
     session: Session = Depends(get_session),
 ) -> StationStats:
+    """Delay statistics of a station (all its platforms), for each line and direction."""
     station = next((s for s in stations(session) if s.station_id == station_id), None)
     if station is None:
         raise HTTPException(404, "Stația nu există.")
