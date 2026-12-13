@@ -48,13 +48,16 @@ rm backend/gtfs.zip
 
 ### Detect arrivals and compute delays
 
-From the Vehicle Positions snapshots archived by the collector (`/var/lib/stb-collector/raw/vehiclePositions/`), copy a day or an hour into `backend/`, then:
+From the snapshots archived by the collector (`/var/lib/stb-collector/raw/`), copy the same day or hour of `vehiclePositions/` and `tripUpdates/` into `backend/`, then:
 
 ```bash
-docker compose exec backend python -m app.arrivals <folder> --save   # US-02a: store the arrivals
-docker compose exec backend python -m app.delays                     # US-03: compute their delays
+# US-02: store the arrivals
+docker compose exec backend python -m app.arrivals <vehiclePositions folder> --trip-updates <tripUpdates folder> --save
+# US-03: compute their delays
+docker compose exec backend python -m app.delays
 ```
 
+- `--trip-updates` fills the stops a vehicle skipped between two positions with the Trip Updates estimate (US-02b); without it they are left out.
 - `python -m app.arrivals <folder>` without `--save` only prints a summary; `--csv arrivals.csv` also writes the arrivals to a file.
 - `python -m app.delays` prints how many delays were computed, how many arrivals are at the first stop of their trip (no delay: vehicles wait at the terminus) and how many have no match in the timetable.
 - Both are safe to run again: arrivals and delays already stored are kept. Import the timetables first: each arrival uses the one downloaded last before it.
