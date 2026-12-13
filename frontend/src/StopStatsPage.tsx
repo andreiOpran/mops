@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { stopStats, VEHICLE_LABELS, type DelayStats, type StopStats, type StopStatsQuery } from './api.ts'
+import { exportUrl, stopStats, VEHICLE_LABELS, type DelayStats, type StopStats, type StopStatsQuery } from './api.ts'
 import LineBadge from './LineBadge.tsx'
 import { minutes, percent, rangeError } from './format.ts'
 
@@ -107,6 +107,12 @@ function StopStatsPage({ stopId }: { stopId: string }) {
       </form>
       {formError && <p>{formError}</p>}
       <p>
+        <a href={exportUrl({ stopId: stats.stop_id, dateFrom: stats.date_from, dateTo: stats.date_to })} download>
+          Exportă sosirile în CSV
+        </a>{' '}
+        (toate liniile, toată ziua: exportul nu folosește intervalul orar)
+      </p>
+      <p>
         {stats.time_from
           ? `Sosiri programate între ${hhmm(stats.time_from)} și ${hhmm(stats.time_to)}.`
           : 'Sosiri din toată ziua.'}
@@ -123,6 +129,7 @@ function StopStatsPage({ stopId }: { stopId: string }) {
             <th>Mediană</th>
             <th>Percentila 90</th>
             <th>La timp</th>
+            <th>Export</th>
           </tr>
         </thead>
         <tbody>
@@ -135,6 +142,19 @@ function StopStatsPage({ stopId }: { stopId: string }) {
               </td>
               <td>{line.headsign ?? 'necunoscut'}</td>
               <StatCells stats={line} />
+              <td>
+                <a
+                  href={exportUrl({
+                    routeId: line.route_id,
+                    stopId: stats.stop_id,
+                    dateFrom: stats.date_from,
+                    dateTo: stats.date_to,
+                  })}
+                  download
+                >
+                  CSV
+                </a>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -142,6 +162,7 @@ function StopStatsPage({ stopId }: { stopId: string }) {
           <tr>
             <th colSpan={2}>Total</th>
             <StatCells stats={stats.total} />
+            <td />
           </tr>
         </tfoot>
       </table>

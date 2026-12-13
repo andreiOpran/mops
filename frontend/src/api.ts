@@ -180,3 +180,14 @@ export function lineDistribution(
   if (range.dateTo) params.set('date_to', range.dateTo)
   return getJson<LineDistribution>(`/api/lines/${encodeURIComponent(routeId)}/distribution?${params}`, signal)
 }
+
+// Link to the CSV export of the arrivals (US-10). A plain link: the browser
+// streams the file to disk, the page never holds it.
+export function exportUrl(filters: { routeId?: string; stopId?: string; dateFrom?: string; dateTo?: string }): string {
+  const params = new URLSearchParams()
+  if (filters.routeId) params.set('route_id', filters.routeId)
+  if (filters.stopId) params.set('stop_id', filters.stopId)
+  if (filters.dateFrom) params.set('date_from', filters.dateFrom)
+  if (filters.dateTo) params.set('date_to', filters.dateTo)
+  return `/api/export/arrivals.csv?${params}`
+}
