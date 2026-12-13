@@ -8,6 +8,7 @@ MOPS lab project: an open, continuously updated history of real delays for Bucha
 | `collector/` | Raw GTFS-RT archiver running 24/7 on the VPS (T-01), see its README |
 | `backend/` | FastAPI API, SQLAlchemy + Alembic, PostgreSQL |
 | `frontend/` | React + TypeScript web app (Vite) |
+| `deploy/` | Production setup for the VPS (Docker Compose, Caddy), see its README |
 
 ## Run locally
 
