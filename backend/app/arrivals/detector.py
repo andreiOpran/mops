@@ -9,6 +9,10 @@ and returns the arrivals it can confirm:
 - `trip_update_estimate`: the stop was skipped entirely between two
   observations; its time is the latest Trip Updates estimate, kept between the
   two observations. Without an estimate the stop is left out.
+
+After a long gap between two observations (`max_gap`) the next position says
+little about when the vehicle reached the stop it was heading to, so that stop
+is timed by the estimate too, if there is one.
 """
 
 from collections.abc import Iterable
@@ -67,8 +71,11 @@ class Arrival:
 
 
 class ArrivalDetector:
-    def __init__(self, max_age: timedelta = timedelta(minutes=2)) -> None:
+    def __init__(
+        self, max_age: timedelta = timedelta(minutes=2), max_gap: timedelta = timedelta(seconds=60)
+    ) -> None:
         self.max_age = max_age
+        self.max_gap = max_gap
         # last fresh observation per trip, keyed by (service_date, trip_id)
         self._last: dict[tuple[date, str], VehicleObservation] = {}
         # arrivals already emitted: (service_date, trip_id, stop_sequence)
@@ -95,27 +102,31 @@ class ArrivalDetector:
                 if current.stop_sequence < previous.stop_sequence:
                     continue
                 if current.stop_sequence > previous.stop_sequence:
+                    if current.timestamp - previous.timestamp > self.max_gap:
+                        self._emit_estimate(arrivals, previous.stop_sequence, previous, current)
+                    # adds nothing if the stop has just been timed by the estimate
                     self._emit(arrivals, previous, current.timestamp, ArrivalMethod.SEQUENCE_ADVANCE, current.vehicle_id)
-                    self._fill_skipped(arrivals, previous, current)
+                    for skipped in range(previous.stop_sequence + 1, current.stop_sequence):
+                        self._emit_estimate(arrivals, skipped, previous, current)
 
             if current.status is VehicleStatus.STOPPED_AT:
                 self._emit(arrivals, current, current.timestamp, ArrivalMethod.STOPPED_AT, current.vehicle_id)
             self._last[trip] = current
         return arrivals
 
-    def _fill_skipped(
-        self, arrivals: list[Arrival], previous: VehicleObservation, current: VehicleObservation
+    def _emit_estimate(
+        self, arrivals: list[Arrival], sequence: int, previous: VehicleObservation, current: VehicleObservation
     ) -> None:
-        """Arrivals at the stops between two observations, from the estimates."""
-        for sequence in range(previous.stop_sequence + 1, current.stop_sequence):
-            estimate = self._estimates.get((current.service_date, current.trip_id, sequence))
-            if estimate is None:
-                continue
-            # The vehicle was not there yet at `previous` and already past it at
-            # `current`, whatever the estimate says.
-            observed_at = min(max(estimate.arrival_at, previous.timestamp), current.timestamp)
-            at_stop = replace(current, stop_id=estimate.stop_id, stop_sequence=sequence)
-            self._emit(arrivals, at_stop, observed_at, ArrivalMethod.TRIP_UPDATE_ESTIMATE, current.vehicle_id)
+        """The arrival at a stop passed between two observations, from its
+        latest estimate; nothing if there is none."""
+        estimate = self._estimates.get((current.service_date, current.trip_id, sequence))
+        if estimate is None:
+            return
+        # The vehicle was not there yet at `previous` and already past it at
+        # `current`, whatever the estimate says.
+        observed_at = min(max(estimate.arrival_at, previous.timestamp), current.timestamp)
+        at_stop = replace(current, stop_id=estimate.stop_id, stop_sequence=sequence)
+        self._emit(arrivals, at_stop, observed_at, ArrivalMethod.TRIP_UPDATE_ESTIMATE, current.vehicle_id)
 
     def _emit(
         self,
