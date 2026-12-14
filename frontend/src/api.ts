@@ -247,6 +247,34 @@ export type StationStats = {
   message: string | null
 }
 
+export type LiveStationArrival = {
+  route_id: string
+  short_name: string
+  vehicle_type: VehicleType
+  color: string | null
+  headsign: string | null
+  direction_id: number | null
+  stop_id: string
+  scheduled_at: string
+  estimated_at: string
+  delay_seconds: number
+  status: 'early' | 'on_time' | 'late'
+  source: 'realtime' | 'schedule'
+}
+
+export type LiveStationArrivals = {
+  station_id: string
+  name: string
+  mode: 'realtime' | 'schedule'
+  updated_at: string | null
+  message: string | null
+  arrivals: LiveStationArrival[]
+}
+
+export function liveStationArrivals(stationId: string, signal?: AbortSignal): Promise<LiveStationArrivals> {
+  return getJson<LiveStationArrivals>(`/api/stations/${encodeURIComponent(stationId)}/arrivals`, signal)
+}
+
 export function stationStats(stationId: string, query: StopStatsQuery, signal?: AbortSignal): Promise<StationStats> {
   const params = new URLSearchParams()
   if (query.dateFrom) params.set('date_from', query.dateFrom)

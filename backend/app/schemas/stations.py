@@ -1,6 +1,7 @@
 """Response schemas for stations (platforms of one place grouped together)."""
 
-from datetime import date, time
+from datetime import date, datetime, time
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -53,3 +54,27 @@ class StationStats(BaseModel):
     platforms: list[PlatformInfo]
     # Set when there is no arrival in the range.
     message: str | None
+
+
+class LiveStationArrival(BaseModel):
+    route_id: str
+    short_name: str
+    vehicle_type: VehicleType
+    color: str | None
+    headsign: str | None
+    direction_id: int | None
+    stop_id: str
+    scheduled_at: datetime
+    estimated_at: datetime
+    delay_seconds: int
+    status: Literal["early", "on_time", "late"]
+    source: Literal["realtime", "schedule"]
+
+
+class LiveStationArrivals(BaseModel):
+    station_id: str
+    name: str
+    mode: Literal["realtime", "schedule"]
+    updated_at: datetime | None
+    message: str | None
+    arrivals: list[LiveStationArrival]

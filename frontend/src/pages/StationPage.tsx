@@ -3,6 +3,7 @@ import { BarChart3, ChevronRight } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { BackLink, ErrorMessage, LoadingCard, Notice } from '@/components/common'
 import FavoriteButton from '@/components/FavoriteButton'
+import LiveArrivals from '@/components/LiveArrivals'
 import { StatusBadge } from '@/components/friendly'
 import { MIN_OBSERVATIONS, typicalDelay } from '@/friendly'
 import { stationStats, type StationStats, type StopStatsQuery } from '@/api'
@@ -92,6 +93,10 @@ function StationPage({ stationId }: { stationId: string }) {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
+      <div className="space-y-3">
+        <LiveArrivals stationId={stationId} />
+      </div>
+
       <div className="space-y-3">
         <BackLink />
         <div className="flex items-center gap-3">
