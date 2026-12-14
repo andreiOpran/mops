@@ -28,7 +28,7 @@ Everything is under `/var/lib/stb-collector` (times in UTC):
 
 Requests send `If-None-Match` (ETag). An unchanged feed returns 304 and nothing is saved. A failed request is not retried immediately: the next poll happens 15 s later (NFR-02).
 
-Measured volume: ~330 KB uncompressed per poll (both feeds), ~105 KB stored. About 0.6 GB per day on disk, ~3.3 GB per day of incoming traffic. At this rate the 38 GB disk lasts until about mid-December (see T-02).
+Measured volume: ~330 KB uncompressed per poll (both feeds), ~105 KB stored. About 0.6 GB per day on disk, ~3.3 GB per day of incoming traffic. The archive is on a separate 150 GB disk since 13 December (T-02), enough until about June 2027 at this rate.
 
 ## Configuration (environment variables)
 
