@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.models import Arrival, ProcessedDay
+from app.routers.search import route_ends
 from app.routers.stops import _latest_routes
 from app.schemas.lines import NO_DATA_MESSAGE
 from app.schemas.rankings import TOO_FEW_MESSAGE, RankedLine, RankedStation, Rankings
@@ -106,6 +107,7 @@ def rankings(
     top_stations = ranked.stations[:limit]
 
     routes = _latest_routes(session, {route_id for route_id, _ in top_lines})
+    termini = route_ends(session, routes.values())
     lines = []
     for route_id, totals in top_lines:
         route = routes.get(route_id)
@@ -115,6 +117,7 @@ def rankings(
                 short_name=route.short_name if route else route_id,
                 vehicle_type=vehicle_type(route.route_type) if route else "other",
                 color=route.color if route else None,
+                termini=termini[route.id] if route else [],
                 **totals.fields(),
             )
         )

@@ -287,7 +287,13 @@ export type Rankings = {
   date_to: string
   // fewer arrivals than this: not ranked
   min_observations: number
-  lines: (RankedDelay & { route_id: string; short_name: string; vehicle_type: VehicleType; color: string | null })[]
+  lines: (RankedDelay & {
+    route_id: string
+    short_name: string
+    vehicle_type: VehicleType
+    color: string | null
+    termini: string[]
+  })[]
   stations: (RankedDelay & { station_id: string; name: string; description: string | null })[]
   // ranked in total, not only the ones returned
   line_count: number
