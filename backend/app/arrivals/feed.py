@@ -1,12 +1,19 @@
 """Reading archived Vehicle Positions and Trip Updates snapshots (*.pb.gz saved by the collector, T-01)."""
 
 import gzip
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from functools import lru_cache
 from pathlib import Path
 
 from google.transit import gtfs_realtime_pb2
 
 from app.arrivals.detector import StopEstimate, VehicleObservation, VehicleStatus
+
+
+@lru_cache(maxsize=16)
+def _service_date(start_date: str) -> date:
+    """Cached: strptime is slow, and a snapshot repeats the same one or two days."""
+    return datetime.strptime(start_date, "%Y%m%d").date()
 
 
 def parse_vehicle_positions(data: bytes) -> tuple[datetime, list[VehicleObservation]]:
@@ -31,7 +38,7 @@ def parse_vehicle_positions(data: bytes) -> tuple[datetime, list[VehicleObservat
                 vehicle_id=vehicle.vehicle.id or entity.id,
                 trip_id=vehicle.trip.trip_id,
                 route_id=vehicle.trip.route_id,
-                service_date=datetime.strptime(vehicle.trip.start_date, "%Y%m%d").date(),
+                service_date=_service_date(vehicle.trip.start_date),
                 stop_id=vehicle.stop_id,
                 stop_sequence=vehicle.current_stop_sequence,
                 status=VehicleStatus(vehicle.current_status),
@@ -62,17 +69,19 @@ def parse_trip_updates(data: bytes) -> list[StopEstimate]:
         trip = entity.trip_update.trip
         if not (trip.trip_id and trip.start_date):
             continue
-        service_date = datetime.strptime(trip.start_date, "%Y%m%d").date()
+        service_date = _service_date(trip.start_date)
+        trip_id = trip.trip_id
         for stop in entity.trip_update.stop_time_update:
-            if not (stop.HasField("stop_sequence") and stop.arrival.time) or stop.schedule_relationship == not_served:
+            arrival = stop.arrival.time
+            if not (arrival and stop.HasField("stop_sequence")) or stop.schedule_relationship == not_served:
                 continue
             estimates.append(
                 StopEstimate(
-                    service_date=service_date,
-                    trip_id=trip.trip_id,
-                    stop_id=stop.stop_id,
-                    stop_sequence=stop.stop_sequence,
-                    arrival_at=datetime.fromtimestamp(stop.arrival.time, UTC),
+                    service_date,
+                    trip_id,
+                    stop.stop_id,
+                    stop.stop_sequence,
+                    datetime.fromtimestamp(arrival, UTC),
                 )
             )
     return estimates

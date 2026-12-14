@@ -242,3 +242,22 @@ def test_deleting_the_timetable_keeps_the_recorded_delay(db_session, tmp_path):
     assert (row.scheduled_at, row.delay_seconds) == (utc(MONDAY, 4, 7), 200)
     assert row.feed_version_id is None
     assert db_session.scalar(select(Arrival.id).where(Arrival.id == row.id)) is not None
+
+
+# --- T-08: small batches, so a whole day fits in the memory of the server ---------------
+
+
+def test_batches_give_the_same_delays_as_one_pass(db_session, tmp_path):
+    timetable(db_session, tmp_path, "20261029T205111Z")
+    rows = [
+        arrival(db_session, "T112_LV_1", 0, utc(MONDAY, 3, 59)),
+        arrival(db_session, "PV9_UNKNOWN", 3, utc(MONDAY, 4, 0)),
+        arrival(db_session, "T41_LV_1", 1, utc(MONDAY, 23, 6)),
+        arrival(db_session, "T112_LV_1", 1, utc(MONDAY, 4, 10, 20)),
+        arrival(db_session, "T41_LV_1", 2, utc(MONDAY, 23, 10)),
+    ]
+
+    stats = compute_delays(db_session, batch_size=2)
+
+    assert [reload(db_session, row).delay_seconds for row in rows] == [None, None, 60, 200, 0]
+    assert (stats.updated, stats.first_stop, stats.unmatched) == (3, 1, 1)

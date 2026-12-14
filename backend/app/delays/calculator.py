@@ -2,6 +2,7 @@
 
 from bisect import bisect_right
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -28,11 +29,29 @@ class _Pending:
     observed_at: datetime
 
 
-def compute_delays(session: Session) -> DelayStats:
+# Arrivals computed at once. A whole day (~385,000) needs ~900 MB of memory.
+_BATCH = 20_000
+
+
+def compute_delays(session: Session, batch_size: int = _BATCH) -> DelayStats:
     """Fill feed_version_id, scheduled_at and delay_seconds for the arrivals
     that don't have them yet. Arrivals already computed are not touched, so
     a later schedule version never changes a delay recorded earlier."""
-    pending = [
+    pick_version = _version_picker(session)
+    updated = first_stops = unmatched = 0
+    last_id = 0
+    while pending := _pending_after(session, last_id, batch_size):
+        last_id = pending[-1].id
+        batch = _compute_batch(session, pending, pick_version)
+        updated += batch.updated
+        first_stops += batch.first_stop
+        unmatched += batch.unmatched
+    return DelayStats(updated=updated, first_stop=first_stops, unmatched=unmatched)
+
+
+def _pending_after(session: Session, last_id: int, limit: int) -> list[_Pending]:
+    """The next arrivals without a scheduled time, in id order."""
+    return [
         _Pending(*row)
         for row in session.execute(
             select(
@@ -41,12 +60,18 @@ def compute_delays(session: Session) -> DelayStats:
                 Arrival.trip_id,
                 Arrival.stop_sequence,
                 Arrival.observed_at,
-            ).where(Arrival.scheduled_at.is_(None))
+            )
+            .where(Arrival.scheduled_at.is_(None), Arrival.id > last_id)
+            .order_by(Arrival.id)
+            .limit(limit)
         )
     ]
 
+
+def _compute_batch(
+    session: Session, pending: list[_Pending], pick_version: Callable[[datetime], int | None]
+) -> DelayStats:
     by_version: dict[int, list[_Pending]] = defaultdict(list)
-    pick_version = _version_picker(session)
     for arrival in pending:
         version = pick_version(arrival.observed_at)
         if version is not None:
