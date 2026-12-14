@@ -23,6 +23,7 @@ def coverage(
     date_to: date | None = Query(None, description="Last day, included (default: today)"),
     session: Session = Depends(get_session),
 ) -> Coverage:
+    """When the data was collected: the share of each day covered, and the interruptions."""
     date_from, date_to = date_range(date_from, date_to)
     rows = session.scalars(select(CollectionPeriod).order_by(CollectionPeriod.started_at))
     periods = [Period(row.started_at.astimezone(UTC), row.ended_at.astimezone(UTC)) for row in rows]

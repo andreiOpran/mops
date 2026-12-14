@@ -1,6 +1,6 @@
 # Local development: database + API + web app.
 #   docker compose up --build
-#   web app http://localhost:5173, API http://localhost:8000/docs
+#   web app http://localhost:5173, API http://localhost:8000/api/docs
 services:
   db:
     image: postgres:17

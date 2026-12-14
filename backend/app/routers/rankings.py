@@ -59,6 +59,7 @@ def rankings(
     ),
     session: Session = Depends(get_session),
 ) -> Rankings:
+    """The most delayed lines and stations of the network, highest mean delay first."""
     date_from, date_to = date_range(date_from, date_to)
     if (date_to - date_from).days + 1 > MAX_NETWORK_DAYS:
         raise HTTPException(422, f"Intervalul poate avea cel mult {MAX_NETWORK_DAYS} de zile.")

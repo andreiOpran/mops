@@ -29,6 +29,7 @@ def search(
     q: str = Query(min_length=1, max_length=100, description="Line number or (part of) a stop name"),
     session: Session = Depends(get_session),
 ) -> SearchResponse:
+    """Lines by number and stops or stations by name, in the latest timetable."""
     query = q.strip()
     feed_id = session.scalar(select(func.max(FeedVersion.id)))
     if not query or feed_id is None:

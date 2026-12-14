@@ -80,7 +80,7 @@ cat <<'EOF'
 
 Ready:
   Web app   http://localhost:5173
-  API docs  http://localhost:8000/docs
+  API docs  http://localhost:8000/api/docs
 
   Logs:     docker compose logs -f
   Stop:     docker compose down

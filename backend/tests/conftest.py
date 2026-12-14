@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db import engine, get_session
 from app.main import app
+from app.ratelimit import limiter
 from tests.gtfs_fixture import build_gtfs_zip
 
 
@@ -26,6 +27,12 @@ def db_session() -> Iterator[Session]:
         session.close()
         transaction.rollback()
         connection.close()
+
+
+@pytest.fixture(autouse=True)
+def fresh_rate_limit() -> None:
+    """Every test client has the same address: do not count across tests."""
+    limiter.reset()
 
 
 @pytest.fixture
