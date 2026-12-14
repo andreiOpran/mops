@@ -1,0 +1,52 @@
+# Puts a version of main in production (T-07), in one of two ways:
+# - Actions > Deploy > Run workflow;
+# - by itself, from ci.yml, when a commit merged to main asks for it.
+# The images come from ci.yml. See deploy/README.md.
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Full commit id of main (empty = the latest one)
+        required: false
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # the secrets of the environment are only given to main
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - name: Deploy
+        env:
+          VERSION: ${{ inputs.version || github.sha }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          echo "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          echo "$SSH_KEY" > ~/.ssh/deploy
+          # the server runs mops-deploy with this argument, whatever is sent
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "mops@$HOST" -- "$VERSION"
+      - name: Check the site
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$SITE_URL/api/health"
