@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { BarChart3, BusFront, CalendarCheck, ChevronRight, House, ListOrdered, Map as MapIcon, Moon, Star, Sun, UserRound, type LucideIcon } from 'lucide-react'
+import { BarChart3, BusFront, House, Map as MapIcon, Moon, Star, Sun, UserRound, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { ThemeContext } from '@/theme'
 import CoveragePage from './CoveragePage.tsx'
 import LineStatsPage from './LineStatsPage.tsx'
 import RankingsPage from './RankingsPage.tsx'
-import Search from './Search.tsx'
 import StopStatsPage from './StopStatsPage.tsx'
 import AccountProvider from './components/AccountProvider.tsx'
 import FavoritesProvider from './components/FavoritesProvider.tsx'
 import AccountPage from './pages/AccountPage.tsx'
+import AnalysisPage from './pages/AnalysisPage.tsx'
+import ApiPage from './pages/ApiPage.tsx'
 import FavoritesPage from './pages/FavoritesPage.tsx'
 import HomePage from './pages/HomePage.tsx'
 import LinePage from './pages/LinePage.tsx'
@@ -26,6 +26,7 @@ import StationPage from './pages/StationPage.tsx'
 //   #/analysis, #/analysis/lines/<id>, #/analysis/stops/<id>   detailed statistics
 //   #/analysis/coverage                        when the data was collected
 //   #/analysis/rankings                        the most delayed lines and stations
+//   #/analysis/api                             introduction to the public API
 //   #/favorites             the favorite lines and stations of the account
 //   #/account               sign up / log in, or the account
 function useHash(): string {
@@ -60,41 +61,8 @@ function route(hash: string): { section: Section; page: ReactNode; fullBleed?: b
     return { section: 'analysis', page: <StopStatsPage key={id} stopId={id} /> }
   if (hash === '#/analysis/coverage') return { section: 'analysis', page: <CoveragePage /> }
   if (hash === '#/analysis/rankings') return { section: 'analysis', page: <RankingsPage /> }
-  if (hash.startsWith('#/analysis')) {
-    return {
-      section: 'analysis',
-      page: (
-        <div className="space-y-4">
-          <h1 className="text-xl font-semibold">Analiză detaliată</h1>
-          <Search base="/analysis" />
-          <Card className="gap-0 divide-y py-0">
-            <a
-              href="#/analysis/rankings"
-              className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 active:bg-muted"
-            >
-              <ListOrdered className="size-5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <div className="font-medium">Clasamente</div>
-                <div className="text-sm text-muted-foreground">Liniile și stațiile cu cele mai mari întârzieri</div>
-              </div>
-              <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
-            </a>
-            <a
-              href="#/analysis/coverage"
-              className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-muted/60 active:bg-muted"
-            >
-              <CalendarCheck className="size-5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <div className="font-medium">Acoperirea datelor</div>
-                <div className="text-sm text-muted-foreground">Când au fost colectate datele și ce goluri există</div>
-              </div>
-              <ChevronRight className="ml-auto size-4 shrink-0 text-muted-foreground" />
-            </a>
-          </Card>
-        </div>
-      ),
-    }
-  }
+  if (hash === '#/analysis/api') return { section: 'analysis', page: <ApiPage /> }
+  if (hash.startsWith('#/analysis')) return { section: 'analysis', page: <AnalysisPage /> }
   const atStop = /^#\/lines\/([^/]+)\/at\/([^/]+)$/.exec(hash)
   if (atStop) {
     const [routeId, stopId] = [decodeURIComponent(atStop[1]), decodeURIComponent(atStop[2])]

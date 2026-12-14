@@ -104,7 +104,7 @@ Login uses a 15-minute access token and a 7-day session kept in an httpOnly cook
 
 ### Public API
 
-The statistics and the recorded arrivals can be read by any script, without an account (US-16). The documentation is at `/api/docs`.
+The statistics and the recorded arrivals can be read by any script, without an account (US-16). The documentation is at `/api/docs`, with a short introduction in the web app, under Analiză (`#/analysis/api`).
 
 ```bash
 curl "http://localhost:8000/api/arrivals?route_id=57&date_from=2026-12-07&date_to=2026-12-07"
