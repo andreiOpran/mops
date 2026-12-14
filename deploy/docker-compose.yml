@@ -40,6 +40,11 @@ services:
       DATABASE_URL: postgresql+psycopg://stb:${POSTGRES_PASSWORD}@db:5432/stb
       JWT_SECRET: ${JWT_SECRET:?set it in deploy/.env}
       COOKIE_SECURE: "true"
+      # Take the visitor's address from Caddy, or everyone shares one rate limit.
+      # Safe as "*": only Caddy can reach this container, and it overwrites
+      # any X-Forwarded-For sent by the visitor.
+      FORWARDED_ALLOW_IPS: "*"
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
     mem_limit: 384m
     depends_on:
       db:
