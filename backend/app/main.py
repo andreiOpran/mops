@@ -13,6 +13,7 @@ from app.routers.rankings import router as rankings_router
 from app.routers.search import router as search_router
 from app.routers.stations import router as stations_router
 from app.routers.stops import router as stops_router
+from app.routers.vehicles import router as vehicles_router
 from app.stats import keep_in_browser
 
 DESCRIPTION = f"""Delays of the buses, trams and trolleybuses in Bucharest, measured from the TPBI
@@ -45,6 +46,7 @@ app.include_router(export_router)
 app.include_router(coverage_router, dependencies=[Depends(keep_in_browser)])
 app.include_router(rankings_router, dependencies=[Depends(keep_in_browser)])
 app.include_router(arrivals_router)
+app.include_router(vehicles_router)
 
 
 def get_database_check():

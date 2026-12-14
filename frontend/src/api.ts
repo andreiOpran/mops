@@ -284,6 +284,31 @@ export function stationStats(stationId: string, query: StopStatsQuery, signal?: 
   return getJson<StationStats>(`/api/stations/${encodeURIComponent(stationId)}/stats?${params}`, signal)
 }
 
+export type LiveVehicleStatus = 'on_time' | 'minor_delay' | 'major_delay' | 'unknown'
+
+export type LiveVehicle = {
+  vehicle_id: string
+  trip_id: string
+  route_id: string
+  short_name: string
+  vehicle_type: VehicleType
+  color: string | null
+  headsign: string | null
+  latitude: number
+  longitude: number
+  updated_at: string
+  next_stop_id: string | null
+  next_stop: string | null
+  delay_seconds: number | null
+  status: LiveVehicleStatus
+}
+
+export type LiveVehicles = { updated_at: string | null; message: string | null; vehicles: LiveVehicle[] }
+
+export function liveVehicles(signal?: AbortSignal): Promise<LiveVehicles> {
+  return getJson<LiveVehicles>('/api/vehicles', signal)
+}
+
 // When the data was collected (US-09). Times are ISO 8601, Bucharest.
 export type CollectionGap = { started_at: string; ended_at: string; duration_seconds: number }
 
