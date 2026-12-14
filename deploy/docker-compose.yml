@@ -1,4 +1,5 @@
-# Production: database + API + web app behind Caddy (T-06). See README.md here.
+# Production: database + API + web app behind Caddy (T-06) and the job that
+# processes the collected data (T-08). See README.md here.
 # Only Caddy is reachable from outside. The collector is not part of this: it
 # runs as its own systemd service and must keep running during deployments.
 name: mops-prod
@@ -54,6 +55,37 @@ services:
       timeout: 5s
       retries: 5
       start_period: 60s
+
+  # Processes the days collected (T-08). Looks for a new one every hour: the
+  # archive has a folder per UTC day, so that is after 02:00 in Bucharest.
+  job:
+    <<: *service
+    image: ghcr.io/andreiopran/mops-backend:${TAG:-latest}
+    command: sh -c "while true; do python -m app.daily /data; sleep 3600; done"
+    init: true
+    user: "10001:10001"
+    # the collector's files can only be read by its group
+    group_add: ["${COLLECTOR_GID:?set it in deploy/.env}"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://stb:${POSTGRES_PASSWORD}@db:5432/stb
+    volumes:
+      - type: bind
+        source: ${ARCHIVE_DIR:-/var/lib/stb-collector}
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
+    # A day takes several minutes and ~370 MB. The site and the collector come
+    # first: the job gets the CPU they leave, and is the one stopped if the
+    # server runs out of memory.
+    mem_limit: 512m
+    cpus: 1
+    cpu_shares: 256
+    oom_score_adj: 500
+    depends_on:
+      # the backend applies the database migrations
+      backend:
+        condition: service_healthy
 
   web:
     <<: *service

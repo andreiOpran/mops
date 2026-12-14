@@ -63,6 +63,14 @@ docker compose exec backend python -m app.delays
 - `python -m app.delays` prints how many delays were computed, how many arrivals are at the first stop of their trip (no delay: vehicles wait at the terminus) and how many have no match in the timetable.
 - Both are safe to run again: arrivals and delays already stored are kept. Import the timetables first: each arrival uses the one downloaded last before it.
 
+To do all of this in one step, for every finished day of a copied archive (`static/`, `raw/` and `polls/`, in the same folders as on the VPS), including the data coverage below:
+
+```bash
+docker compose exec backend python -m app.daily <archive folder> --days 3
+```
+
+A processed day is remembered and skipped next time. In production the `job` container runs this every hour (T-08, see `deploy/README.md`).
+
 ### Fake arrivals for the statistics pages
 
 Until arrival detection fills `arrivals` with real data, generate fake arrivals from the imported timetable (random delays, tagged `vehicle_id = 'DEV-FAKE'`). Never run this in production.

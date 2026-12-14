@@ -19,6 +19,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from enum import Enum
+from typing import NamedTuple
 
 
 class VehicleStatus(Enum):
@@ -47,9 +48,12 @@ class VehicleObservation:
     timestamp: datetime  # when the vehicle reported this position (UTC)
 
 
-@dataclass(frozen=True)
-class StopEstimate:
-    """The arrival time predicted for one stop of a trip in Trip Updates."""
+class StopEstimate(NamedTuple):
+    """The arrival time predicted for one stop of a trip in Trip Updates.
+
+    A day has tens of millions of them: a NamedTuple is faster to create and
+    smaller than a dataclass.
+    """
 
     service_date: date  # trip.start_date
     trip_id: str
@@ -87,7 +91,9 @@ class ArrivalDetector:
         """Remember the estimates of one Trip Updates snapshot. Call it in time
         order with process(): a newer estimate replaces the older one."""
         for estimate in estimates:
-            self._estimates[(estimate.service_date, estimate.trip_id, estimate.stop_sequence)] = estimate
+            key = (estimate.service_date, estimate.trip_id, estimate.stop_sequence)
+            if key not in self._seen:
+                self._estimates[key] = estimate
 
     def process(self, snapshot_time: datetime, observations: list[VehicleObservation]) -> list[Arrival]:
         """Process one snapshot and return the new arrivals it confirms."""
@@ -140,6 +146,7 @@ class ArrivalDetector:
         if key in self._seen:
             return
         self._seen.add(key)
+        self._estimates.pop(key, None)  # not needed any more: keeps the memory low
         arrivals.append(
             Arrival(
                 service_date=at_stop.service_date,

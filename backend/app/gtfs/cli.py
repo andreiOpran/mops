@@ -29,7 +29,7 @@ def main(argv: Sequence[str] | None = None, session_factory: SessionFactory | No
     args = _parser().parse_args(argv)
 
     if args.all:
-        archives = _archives_oldest_first(args.all)
+        archives = archives_oldest_first(args.all)
         if not archives:
             print(f"error: no GTFS archive (*.zip) in {args.all}", file=sys.stderr)
             return 1
@@ -45,11 +45,11 @@ def main(argv: Sequence[str] | None = None, session_factory: SessionFactory | No
         session_factory = SessionLocal
 
     for archive in archives:
-        print(_import_one(session_factory, archive))
+        print(import_one(session_factory, archive))
     return 0
 
 
-def _import_one(session_factory: SessionFactory, archive: Path) -> str:
+def import_one(session_factory: SessionFactory, archive: Path) -> str:
     """Import one archive in its own transaction, so earlier versions stay
     imported even if a later archive fails."""
     session = session_factory()
@@ -77,6 +77,6 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _archives_oldest_first(folder: Path) -> list[Path]:
+def archives_oldest_first(folder: Path) -> list[Path]:
     """Collector archives are named <UTC timestamp>_<hash>.zip: name order = time order."""
     return sorted(folder.glob("*.zip"))

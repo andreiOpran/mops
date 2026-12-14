@@ -114,6 +114,12 @@ package "Set de date (US-02, US-03, US-09)" #F7FBF4 {
     * started_at : timestamptz <<unique>>
     * ended_at : timestamptz
   }
+
+  entity processed_days {
+    * day : date <<PK>>
+    --
+    * processed_at : timestamptz
+  }
 }
 
 package "Conturi (US-14, US-15, Could)" #FBF7F4 {
