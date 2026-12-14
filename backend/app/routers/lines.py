@@ -1,7 +1,8 @@
 """Delay statistics of a line over a range of service days: per direction
 (US-05), by hour of day / day of week (US-07) and their distribution (US-08).
 
-Computed by PostgreSQL on the (route_id, service_date) index.
+Computed by PostgreSQL from the ix_arrivals_line_stats index alone: a query that
+needs another column of the arrivals has to add it there (NFR-04).
 """
 
 from datetime import date

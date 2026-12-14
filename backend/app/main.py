@@ -13,6 +13,7 @@ from app.routers.rankings import router as rankings_router
 from app.routers.search import router as search_router
 from app.routers.stations import router as stations_router
 from app.routers.stops import router as stops_router
+from app.stats import keep_in_browser
 
 DESCRIPTION = f"""Delays of the buses, trams and trolleybuses in Bucharest, measured from the TPBI
 real-time feeds. Read-only, no account needed.
@@ -37,12 +38,12 @@ app.include_router(search_router)
 # The accounts and favorites serve the web app only: not part of the public API.
 app.include_router(auth_router, include_in_schema=False)
 app.include_router(favorites_router, include_in_schema=False)
-app.include_router(lines_router)
-app.include_router(stops_router)
-app.include_router(stations_router)
+app.include_router(lines_router, dependencies=[Depends(keep_in_browser)])
+app.include_router(stops_router, dependencies=[Depends(keep_in_browser)])
+app.include_router(stations_router, dependencies=[Depends(keep_in_browser)])
 app.include_router(export_router)
-app.include_router(coverage_router)
-app.include_router(rankings_router)
+app.include_router(coverage_router, dependencies=[Depends(keep_in_browser)])
+app.include_router(rankings_router, dependencies=[Depends(keep_in_browser)])
 app.include_router(arrivals_router)
 
 

@@ -74,6 +74,21 @@ On the server this runs `mops-deploy`, which:
 
 The backend applies the database migrations when it starts. **Going back over a migration does not work:** an older version does not start on a newer database. Fix the problem in a new version instead.
 
+**A migration that takes minutes has to be prepared by hand:** a backend that is not ready after about two minutes counts as broken and is rolled back. New indexes on `arrivals` are such a case. Build them before the deployment, while the site is running; the migration then finds them and only records them. For migration `0008`:
+
+```bash
+sudo docker compose exec -T db psql -U stb -d stb -v ON_ERROR_STOP=1 <<'SQL'
+CREATE INDEX CONCURRENTLY ix_arrivals_line_stats ON arrivals (route_id, service_date)
+  INCLUDE (delay_seconds, scheduled_at, feed_version_id, trip_id);
+CREATE INDEX CONCURRENTLY ix_arrivals_stop_stats ON arrivals (stop_id, service_date)
+  INCLUDE (route_id, delay_seconds, scheduled_at, feed_version_id, trip_id);
+CREATE INDEX CONCURRENTLY ix_arrivals_rankings ON arrivals (service_date, route_id, stop_id)
+  INCLUDE (delay_seconds);
+SQL
+```
+
+An interrupted `CREATE INDEX CONCURRENTLY` leaves an unusable index behind: drop it with `DROP INDEX <name>` and build it again.
+
 If a version needs a new setting, add it to `~/mops/.env` on the server **before** deploying it. The log of the deployment is public and does not say why a container failed; look on the server: `sudo docker compose logs --tail 50 backend`.
 
 ## Set up the deployment from GitHub (once)
