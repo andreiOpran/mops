@@ -71,6 +71,7 @@ def test_a_line_covers_both_directions(client, schedule, network):
             "short_name": "41",
             "vehicle_type": "tram",
             "color": "BE1622",
+            "termini": ["Piata Unirii", "Ghencea"],
             "observation_count": 4,
             "mean_delay_seconds": pytest.approx(150.0),  # 600 / 4
             "on_time_pct": pytest.approx(75.0),  # 0, 60, 120
@@ -104,6 +105,27 @@ def test_a_line_is_described_by_the_newest_schedule_version(client, db_session, 
     lines = get_rankings(client)["lines"]
 
     assert [line["color"] for line in lines] == ["BE1622"]
+
+
+def test_the_route_ends_come_from_the_newest_schedule_version(client, db_session, schedule):
+    trip = schedule.trip(schedule.route("41", TRAM), 0, "Ghencea")
+    schedule.arrival(trip, 60, today())
+    newest = Schedule(db_session, "6.42.0")
+    route = newest.route("41", TRAM)
+    newest.trip(route, 1, "Ghencea")
+    newest.trip(route, 0, "Piata Presei")
+
+    assert get_rankings(client)["lines"][0]["termini"] == ["Piata Presei", "Ghencea"]
+
+
+def test_each_line_has_its_own_route_ends(client, schedule, network):
+    to_unirii, _, bus_trip = network
+    schedule.arrival(bus_trip, 120, today(), stop_id="A")
+    schedule.arrival(to_unirii, 60, today(), stop_id="A")
+
+    ends = {line["short_name"]: line["termini"] for line in get_rankings(client)["lines"]}
+
+    assert ends == {"410": ["Piata Unirii"], "41": ["Piata Unirii", "Ghencea"]}
 
 
 # --- stations ---
