@@ -16,6 +16,9 @@ services:
   db:
     <<: *service
     image: postgres:17
+    # One process per query. Parallel ones ran out of memory, and answered with
+    # errors, when several visitors opened statistics at the same time.
+    command: postgres -c max_parallel_workers_per_gather=0
     environment:
       POSTGRES_USER: stb
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in deploy/.env}
