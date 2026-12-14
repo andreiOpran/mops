@@ -38,6 +38,7 @@ def line_stats(
     date_to: date | None = Query(None, description="Last service day, included (default: today)"),
     session: Session = Depends(get_session),
 ) -> LineStats:
+    """Delay statistics of a line, for each direction."""
     route = _latest_route(session, route_id)
     if route is None:
         raise HTTPException(404, "Linia nu există.")

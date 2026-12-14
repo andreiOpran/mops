@@ -1,4 +1,4 @@
-// Types and calls for the backend API (see http://localhost:8000/docs).
+// Types and calls for the backend API (see http://localhost:8000/api/docs).
 
 export type VehicleType = 'tram' | 'bus' | 'trolleybus' | 'other'
 
@@ -47,6 +47,7 @@ export const VEHICLE_LABELS: Record<VehicleType, string> = {
 
 export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { signal })
+  if (response.status === 429) throw new Error('Prea multe cereri. Așteptați un minut și încercați din nou.')
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`)
   }
@@ -276,4 +277,24 @@ export function coverage(range: { dateFrom?: string; dateTo?: string }, signal?:
   if (range.dateFrom) params.set('date_from', range.dateFrom)
   if (range.dateTo) params.set('date_to', range.dateTo)
   return getJson<Coverage>(`/api/coverage?${params}`, signal)
+}
+
+// The most delayed lines and stations (US-13), highest mean delay first.
+export type RankedDelay = { observation_count: number; mean_delay_seconds: number; on_time_pct: number }
+
+export type Rankings = {
+  date_from: string
+  date_to: string
+  // fewer arrivals than this: not ranked
+  min_observations: number
+  lines: (RankedDelay & { route_id: string; short_name: string; vehicle_type: VehicleType; color: string | null })[]
+  stations: (RankedDelay & { station_id: string; name: string; description: string | null })[]
+  message: string | null
+}
+
+export function rankings(range: { dateFrom?: string; dateTo?: string }, signal?: AbortSignal): Promise<Rankings> {
+  const params = new URLSearchParams()
+  if (range.dateFrom) params.set('date_from', range.dateFrom)
+  if (range.dateTo) params.set('date_to', range.dateTo)
+  return getJson<Rankings>(`/api/rankings?${params}`, signal)
 }

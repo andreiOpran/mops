@@ -1,4 +1,4 @@
-"""Reading archived Vehicle Positions snapshots (*.pb.gz saved by the collector, T-01)."""
+"""Reading archived Vehicle Positions and Trip Updates snapshots (*.pb.gz saved by the collector, T-01)."""
 
 import gzip
 from datetime import UTC, datetime
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from google.transit import gtfs_realtime_pb2
 
-from app.arrivals.detector import VehicleObservation, VehicleStatus
+from app.arrivals.detector import StopEstimate, VehicleObservation, VehicleStatus
 
 
 def parse_vehicle_positions(data: bytes) -> tuple[datetime, list[VehicleObservation]]:
@@ -44,3 +44,40 @@ def parse_vehicle_positions(data: bytes) -> tuple[datetime, list[VehicleObservat
 def read_snapshot(path: Path) -> tuple[datetime, list[VehicleObservation]]:
     """Read one gzip-compressed snapshot file from the collector archive."""
     return parse_vehicle_positions(gzip.decompress(Path(path).read_bytes()))
+
+
+def parse_trip_updates(data: bytes) -> list[StopEstimate]:
+    """Decode one GTFS-RT Trip Updates message into the estimated arrivals.
+
+    Trips without an id or start date are skipped, and so are stops without a
+    sequence or an arrival time (the first stop only has a departure) and stops
+    the vehicle will not serve.
+    """
+    message = gtfs_realtime_pb2.FeedMessage()
+    message.ParseFromString(data)
+    not_served = gtfs_realtime_pb2.TripUpdate.StopTimeUpdate.SKIPPED
+
+    estimates = []
+    for entity in message.entity:
+        trip = entity.trip_update.trip
+        if not (trip.trip_id and trip.start_date):
+            continue
+        service_date = datetime.strptime(trip.start_date, "%Y%m%d").date()
+        for stop in entity.trip_update.stop_time_update:
+            if not (stop.HasField("stop_sequence") and stop.arrival.time) or stop.schedule_relationship == not_served:
+                continue
+            estimates.append(
+                StopEstimate(
+                    service_date=service_date,
+                    trip_id=trip.trip_id,
+                    stop_id=stop.stop_id,
+                    stop_sequence=stop.stop_sequence,
+                    arrival_at=datetime.fromtimestamp(stop.arrival.time, UTC),
+                )
+            )
+    return estimates
+
+
+def read_trip_updates(path: Path) -> list[StopEstimate]:
+    """Read one gzip-compressed Trip Updates file from the collector archive."""
+    return parse_trip_updates(gzip.decompress(Path(path).read_bytes()))

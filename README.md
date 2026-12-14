@@ -8,6 +8,7 @@ MOPS lab project: an open, continuously updated history of real delays for Bucha
 | `collector/` | Raw GTFS-RT archiver running 24/7 on the VPS (T-01), see its README |
 | `backend/` | FastAPI API, SQLAlchemy + Alembic, PostgreSQL |
 | `frontend/` | React + TypeScript web app (Vite) |
+| `deploy/` | Production setup for the VPS (Docker Compose, Caddy), see its README |
 
 ## Run locally
 
@@ -26,7 +27,7 @@ docker compose up --build
 ```
 
 - Web app: http://localhost:5173
-- API docs (OpenAPI): http://localhost:8000/docs
+- API docs (OpenAPI): http://localhost:8000/api/docs
 - Health check: http://localhost:8000/api/health
 
 The backend and frontend folders are mounted into the containers, so code changes reload automatically.
@@ -48,13 +49,16 @@ rm backend/gtfs.zip
 
 ### Detect arrivals and compute delays
 
-From the Vehicle Positions snapshots archived by the collector (`/var/lib/stb-collector/raw/vehiclePositions/`), copy a day or an hour into `backend/`, then:
+From the snapshots archived by the collector (`/var/lib/stb-collector/raw/`), copy the same day or hour of `vehiclePositions/` and `tripUpdates/` into `backend/`, then:
 
 ```bash
-docker compose exec backend python -m app.arrivals <folder> --save   # US-02a: store the arrivals
-docker compose exec backend python -m app.delays                     # US-03: compute their delays
+# US-02: store the arrivals
+docker compose exec backend python -m app.arrivals <vehiclePositions folder> --trip-updates <tripUpdates folder> --save
+# US-03: compute their delays
+docker compose exec backend python -m app.delays
 ```
 
+- `--trip-updates` fills the stops a vehicle skipped between two positions with the Trip Updates estimate (US-02b); without it they are left out.
 - `python -m app.arrivals <folder>` without `--save` only prints a summary; `--csv arrivals.csv` also writes the arrivals to a file.
 - `python -m app.delays` prints how many delays were computed, how many arrivals are at the first stop of their trip (no delay: vehicles wait at the terminus) and how many have no match in the timetable.
 - Both are safe to run again: arrivals and delays already stored are kept. Import the timetables first: each arrival uses the one downloaded last before it.
@@ -89,6 +93,21 @@ Login uses a 15-minute access token and a 7-day session kept in an httpOnly cook
 
 - `JWT_SECRET`: a long random value (e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"`);
 - `COOKIE_SECURE=true`: the session cookie is then sent over HTTPS only.
+
+### Public API
+
+The statistics and the recorded arrivals can be read by any script, without an account (US-16). The documentation is at `/api/docs`.
+
+```bash
+curl "http://localhost:8000/api/arrivals?route_id=57&date_from=2026-12-07&date_to=2026-12-07"
+```
+
+`GET /api/arrivals` returns pages of at most 1000: repeat the request with `cursor` set to the `next_cursor` received, until it is `null`.
+
+Each IP address can make 120 requests a minute, the web app included:
+
+- `RATE_LIMIT_PER_MINUTE` changes the limit;
+- `FORWARDED_ALLOW_IPS` must name the proxy in front of the backend (`*` when only the proxy can reach it). Without it, all visitors behind the proxy count as one.
 
 ### Run the tests
 
