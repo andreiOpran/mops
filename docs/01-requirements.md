@@ -29,7 +29,7 @@ Datele în timp real descriu însă doar momentul curent. După ce un vehicul a 
 | GTFS-RT Trip Updates | `https://gtfs.tpbi.ro/api/gtfs-rt/tripUpdates` | ore estimate de sosire în fiecare stație, pentru fiecare cursă |
 | GTFS-RT Service Alerts | `https://gtfs.tpbi.ro/api/gtfs-rt/serviceAlerts` | anunțuri de serviciu |
 
-Fluxurile sunt publice, fără cheie de acces. Termenii de utilizare a datelor deschise sunt publicați de TPBI pe platforma mo-bi.ro.
+Fluxurile sunt publice, fără cheie de acces. Termenii de utilizare a datelor deschise sunt publicați de TPBI pe platforma mo-bi.ro ([Termeni Legali Date Deschise](https://mo-bi.ro/node/17)).
 
 **Verificare de fezabilitate** (pe un instantaneu al fluxurilor):
 
