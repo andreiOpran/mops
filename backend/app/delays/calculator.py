@@ -37,7 +37,7 @@ def compute_delays(session: Session, batch_size: int = _BATCH) -> DelayStats:
     """Fill feed_version_id, scheduled_at and delay_seconds for the arrivals
     that don't have them yet. Arrivals already computed are not touched, so
     a later schedule version never changes a delay recorded earlier."""
-    pick_version = _version_picker(session)
+    pick_version = version_picker(session)
     updated = first_stops = unmatched = 0
     last_id = 0
     while pending := _pending_after(session, last_id, batch_size):
@@ -106,7 +106,7 @@ def _compute_batch(
     return DelayStats(updated=updated, first_stop=first_stops, unmatched=len(pending) - len(updates))
 
 
-def _version_picker(session: Session):
+def version_picker(session: Session):
     """Decision 5: an arrival uses the timetable downloaded last before it.
 
     Arrivals older than every download use the oldest timetable. Versions
