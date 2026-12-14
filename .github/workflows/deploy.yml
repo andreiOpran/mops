@@ -1,4 +1,6 @@
-# Puts a version of main in production (T-07): Actions > Deploy > Run workflow.
+# Puts a version of main in production (T-07), in one of two ways:
+# - Actions > Deploy > Run workflow;
+# - by itself, from ci.yml, when a commit merged to main asks for it.
 # The images come from ci.yml. See deploy/README.md.
 name: Deploy
 
@@ -8,6 +10,11 @@ on:
       version:
         description: Full commit id of main (empty = the latest one)
         required: false
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
 
 permissions: {}
 

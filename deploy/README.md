@@ -49,7 +49,10 @@ nano .env    # set SITE_ADDRESS and COLLECTOR_GID
 
 ## Deploy a version
 
-After every merge to `main`, GitHub Actions runs the tests and publishes the images in `ghcr.io`, named after the commit. To put a version online: **Actions > Deploy > Run workflow**. Leave the version empty for the latest commit of `main`, or give the full commit id of an older one.
+After every merge to `main`, GitHub Actions runs the tests and publishes the images in `ghcr.io`, named after the commit. There are two ways to put a version online:
+
+- **By itself, after a merge:** write `[deploy]` in the title of the pull request, or in the message of any of its commits. The merge is then deployed as soon as the tests pass and the images are published. Without it, a merge changes nothing on the server.
+- **By hand:** **Actions > Deploy > Run workflow**. Leave the version empty for the latest commit of `main`, or give the full commit id of an older one.
 
 On the server this runs `mops-deploy`, which:
 

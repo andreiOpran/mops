@@ -115,3 +115,14 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,scope=${{ matrix.image }},mode=max
+
+  # Any commit of the push counts: the merge commit (it has the title of the
+  # pull request) or one of the commits merged.
+  deploy:
+    if: contains(join(github.event.commits.*.message, ' '), '[deploy]')
+    needs: images
+    uses: ./.github/workflows/deploy.yml
+    with:
+      version: ${{ github.sha }}
+    # gives deploy.yml the secrets of the production environment
+    secrets: inherit
