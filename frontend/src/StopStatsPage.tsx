@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { BackLink, ErrorMessage, LoadingCard, Metric, Notice } from '@/components/common'
 import { DateFields, TimeFields } from '@/components/fields'
+import { useKept } from '@/navigation'
 import { exportUrl, stopStats, VEHICLE_LABELS, type DelayStats, type StopStats, type StopStatsQuery } from './api.ts'
 import LineBadge from './LineBadge.tsx'
 import { minutes, percent, rangeError } from './format.ts'
@@ -37,7 +38,7 @@ function observations(count: number): string {
 }
 
 function StopStatsPage({ stopId }: { stopId: string }) {
-  const [query, setQuery] = useState<StopStatsQuery>({})
+  const [query, setQuery] = useKept<StopStatsQuery>('query', {})
   const [stats, setStats] = useState<StopStats | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
@@ -69,7 +70,7 @@ function StopStatsPage({ stopId }: { stopId: string }) {
 
   function allDay() {
     setFormError(null)
-    setQuery((current) => ({ dateFrom: current.dateFrom, dateTo: current.dateTo }))
+    setQuery({ dateFrom: query.dateFrom, dateTo: query.dateTo })
   }
 
   if (error) {

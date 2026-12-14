@@ -17,6 +17,7 @@ import HomePage from './pages/HomePage.tsx'
 import LinePage from './pages/LinePage.tsx'
 import MapPage from './pages/MapPage.tsx'
 import StationPage from './pages/StationPage.tsx'
+import { useKeptScroll } from './navigation.ts'
 
 // Hash routing.
 //   #/                      home: intro and search
@@ -48,10 +49,19 @@ const NAV: { section: Section; href: string; label: string; icon: LucideIcon }[]
   { section: 'account', href: '#/account', label: 'Cont', icon: UserRound },
 ]
 
+// A damaged address ("%" cut in half) is an unknown line or station, not a crash.
+function decode(id: string): string {
+  try {
+    return decodeURIComponent(id)
+  } catch {
+    return id
+  }
+}
+
 function route(hash: string): { section: Section; page: ReactNode; fullBleed?: boolean } {
   const match = (pattern: RegExp) => {
     const m = pattern.exec(hash)
-    return m ? decodeURIComponent(m[1]) : null
+    return m ? decode(m[1]) : null
   }
   let id: string | null
   if ((id = match(/^#\/analysis\/lines\/([^/]+)$/)))
@@ -97,7 +107,7 @@ function route(hash: string): { section: Section; page: ReactNode; fullBleed?: b
   }
   const atStop = /^#\/lines\/([^/]+)\/at\/([^/]+)$/.exec(hash)
   if (atStop) {
-    const [routeId, stopId] = [decodeURIComponent(atStop[1]), decodeURIComponent(atStop[2])]
+    const [routeId, stopId] = [decode(atStop[1]), decode(atStop[2])]
     return { section: 'home', page: <LinePage key={`${routeId}@${stopId}`} routeId={routeId} atStation={stopId} /> }
   }
   if ((id = match(/^#\/lines\/([^/]+)$/))) return { section: 'home', page: <LinePage key={id} routeId={id} /> }
@@ -138,9 +148,7 @@ function App() {
   const hash = useHash()
   const { section, page, fullBleed } = route(hash)
   const main = useRef<HTMLElement>(null)
-  useEffect(() => {
-    main.current?.scrollTo(0, 0)
-  }, [hash])
+  useKeptScroll(main, hash)
 
   return (
     <ThemeContext.Provider value={theme}>

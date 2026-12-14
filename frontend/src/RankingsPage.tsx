@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { BackLink, ErrorMessage, LoadingCard, Notice } from '@/components/common'
 import { DateFields } from '@/components/fields'
+import { useKept } from '@/navigation'
 import { rankings, VEHICLE_LABELS, type RankedDelay, type Rankings } from './api.ts'
 import LineBadge from './LineBadge.tsx'
 import { MAX_NETWORK_DAYS, minutes, percent, rangeError as checkRange } from './format.ts'
@@ -60,13 +61,13 @@ function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
   const share = longest > 0 ? Math.max(0, stats.mean_delay_seconds / longest) : 0
   return (
     <li>
-      <a href={href} title={hint} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/60 active:bg-muted">
+      <a href={href} title={hint} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/60 active:bg-muted max-[359px]:px-3">
         <span className="w-5 shrink-0 text-right text-muted-foreground tabular-nums">{rank}</span>
         {badge}
         <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-3 max-[359px]:gap-2">
             <div className="min-w-0">
-              <div className="truncate font-medium">{name}</div>
+              <div className="font-medium break-words">{name}</div>
               <div className="truncate text-xs text-muted-foreground">
                 {stats.observation_count.toLocaleString('ro-RO')} observații
               </div>
@@ -80,7 +81,7 @@ function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
             <div className="h-full rounded-full bg-muted-foreground/50" style={{ width: `${100 * share}%` }} />
           </div>
         </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground max-[359px]:hidden" />
       </a>
     </li>
   )
@@ -88,9 +89,9 @@ function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
 
 // The lines and stations with the highest mean delay over a period (US-13).
 function RankingsPage() {
-  const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({})
+  const [range, setRange] = useKept<{ dateFrom?: string; dateTo?: string }>('range', {})
   // how many of each list to show; one request brings enough for both
-  const [wanted, setWanted] = useState({ lines: FIRST, stations: FIRST })
+  const [wanted, setWanted] = useKept('wanted', { lines: FIRST, stations: FIRST })
   const limit = Math.max(wanted.lines, wanted.stations)
   const [data, setData] = useState<Rankings | null>(null)
   const [error, setError] = useState<string | null>(null)

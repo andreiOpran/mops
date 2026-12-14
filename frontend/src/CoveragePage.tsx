@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { BackLink, ErrorMessage, LoadingCard, Metric, Notice } from '@/components/common'
 import { DateFields } from '@/components/fields'
 import { cn } from '@/lib/utils'
+import { useKept } from '@/navigation'
 import { coverage, type CollectionGap, type Coverage } from './api.ts'
 import { percent, rangeError as checkRange } from './format.ts'
 
@@ -144,7 +145,7 @@ function GapList({ gaps }: { gaps: CollectionGap[] }) {
 
 // When the data behind the statistics was collected, and where it is missing (US-09).
 function CoveragePage() {
-  const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({})
+  const [range, setRange] = useKept<{ dateFrom?: string; dateTo?: string }>('range', {})
   const [data, setData] = useState<Coverage | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [rangeError, setRangeError] = useState<string | null>(null)

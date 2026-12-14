@@ -168,7 +168,11 @@ function Profile() {
               />
               {error && <ErrorMessage>{error}</ErrorMessage>}
               <div className="grid grid-cols-2 gap-2">
-                <Button type="button" variant="outline" className="h-10" onClick={() => setConfirming(false)}>
+                <Button type="button" variant="outline" className="h-10" onClick={() => {
+                    setConfirming(false)
+                    setPassword('')
+                    setError(null)
+                  }}>
                   Renunță
                 </Button>
                 <Button type="submit" variant="destructive" className="h-10" disabled={busy}>

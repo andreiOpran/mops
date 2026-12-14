@@ -8,6 +8,7 @@ import { MIN_OBSERVATIONS, typicalDelay } from '@/friendly'
 import { stationStats, type StationStats, type StopStatsQuery } from '@/api'
 import LineBadge from '@/LineBadge'
 import { cn } from '@/lib/utils'
+import { useKept } from '@/navigation'
 
 // Times of day a traveller thinks in, as scheduled-time windows (decision 17).
 const PERIODS: { label: string; timeFrom?: string; timeTo?: string }[] = [
@@ -34,7 +35,7 @@ export function StationLines({ stats }: { stats: StationStats }) {
               >
                 <LineBadge number={line.short_name} color={line.color} />
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="truncate text-sm font-medium">{line.headsign ? `Spre ${line.headsign}` : 'Linie'}</div>
+                  <div className="text-sm font-medium break-words">{line.headsign ? `Spre ${line.headsign}` : 'Linie'}</div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <StatusBadge onTimePct={line.on_time_pct} observations={line.observation_count} />
                     {line.median_delay_seconds !== null && line.observation_count >= MIN_OBSERVATIONS && (
@@ -56,7 +57,7 @@ export function StationLines({ stats }: { stats: StationStats }) {
 // platforms, both directions) and how reliable each one is, at the time of day
 // they travel. The platforms stay reachable for detailed analysis.
 function StationPage({ stationId }: { stationId: string }) {
-  const [period, setPeriod] = useState(0)
+  const [period, setPeriod] = useKept('period', 0)
   const [stats, setStats] = useState<StationStats | null>(null)
   const [error, setError] = useState<string | null>(null)
 
