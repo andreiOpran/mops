@@ -22,6 +22,9 @@ Only Caddy is reachable from outside, on ports 80 and 443. It gets and renews th
 2. On the server:
 
 ```bash
+# Docker from Ubuntu's packages, updated together with the system
+sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2
+
 # 2 GB of swap: the server has 2 GB of RAM
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
 sudo mkswap /swapfile && sudo swapon /swapfile
@@ -29,6 +32,14 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 # let the web traffic in (also check the firewall in the provider's panel)
 sudo ufw allow 80/tcp && sudo ufw allow 443
+```
+
+Do not install Docker with `snap` (Ubuntu suggests it when the command is missing): it runs in a sandbox that cannot see `/var/lib`, so the `job` container does not find the collector's files. `which docker` must say `/usr/bin/docker`.
+
+The collector's files are on a separate 150 GB disk (T-02), mounted by this line in `/etc/fstab`:
+
+```text
+UUID=<id from: sudo blkid> /var/lib/stb-collector ext4 defaults,noatime,nofail 0 2
 ```
 
 3. From the repository, on your computer, copy the deployment files:
@@ -91,7 +102,7 @@ In the repository settings on GitHub:
 
 1. **Environments**: create `production` and allow only the branch `main` to deploy to it.
 2. In this environment, add the secrets `DEPLOY_HOST` (the server's IP), `DEPLOY_SSH_KEY` (the content of `~/.ssh/mops-deploy-key`) and `DEPLOY_KNOWN_HOSTS` (the output of `ssh-keyscan -t ed25519 <server IP>`), and the variable `SITE_URL` (`https://<site>`).
-3. After the first images are published: make the packages `mops-backend` and `mops-web` public (**Package settings > Change visibility**), so that the server can download them without an account.
+3. After the first images are published: check that the packages `mops-backend` and `mops-web` are public, so that the server can download them without an account. If they are not: **Package settings > Change visibility**.
 
 Then delete `~/.ssh/mops-deploy-key` and its `.pub` file from your computer. When `mops-deploy.sh` changes, install it on the server again: it never updates itself.
 
@@ -146,10 +157,38 @@ If it is interrupted, run it again: the days already processed are skipped.
 curl https://<site>/api/health                  # {"status":"ok","database":"ok"}
 sudo docker compose logs --tail 50 backend
 systemctl is-active stb-collector               # the collector is still running
-sudo docker compose exec -T db pg_dump -U stb -Fc stb > stb-$(date +%F).dump    # database backup
 ```
 
 Never run `docker compose down -v` here: it deletes the database and the certificates.
+
+## Back up and restore the database
+
+Every deployment saves the accounts and favorites in `~/mops/backups`. For a copy of everything, also the arrivals:
+
+```bash
+umask 077
+sudo docker exec mops-prod-db-1 pg_dump -U stb -Fc stb < /dev/null > ~/stb-$(date +%F).dump
+```
+
+Keep `< /dev/null`, and `docker exec` instead of `docker compose exec`: with `sudo` in a terminal, Compose can hang waiting for the keyboard.
+
+**Everything, from a full copy**, into a new empty database, before the backend starts:
+
+```bash
+sudo docker compose up -d --no-build --wait db
+sudo docker exec -i mops-prod-db-1 pg_restore -U stb -d stb --exit-on-error < ~/stb-<date>.dump
+sudo docker compose up -d --no-build --wait
+```
+
+**Only the accounts and favorites, from a backup of a deployment**, into a new database where nobody has signed up yet. Start the site first, so that the backend creates the tables, then:
+
+```bash
+for table in users favorites users_id_seq; do    # in this order
+  sudo cat ~/mops/backups/<time>.dump | sudo docker exec -i mops-prod-db-1 pg_restore -U stb -d stb --data-only --exit-on-error -t $table
+done
+```
+
+Users have to log in again. The `job` container imports the timetables and processes the last 3 days by itself; for the rest see "Older days" above.
 
 ## Try it locally
 
