@@ -13,6 +13,7 @@ Only Caddy is reachable from outside, on ports 80 and 443. It gets and renews th
 |---|---|
 | `docker-compose.yml` | the four services, with memory limits so the collector always has room |
 | `Caddyfile` | HTTPS, security headers, `/api` proxy, web app |
+| `mops-deploy.sh` | puts a version online; started by GitHub Actions |
 | `.env.example` | settings to copy to `.env`; **`.env` holds the passwords and is never committed** |
 
 ## Prepare the server (once)
@@ -48,13 +49,58 @@ nano .env    # set SITE_ADDRESS and COLLECTOR_GID
 
 ## Deploy a version
 
-Images are built on your computer, not on the server: a build there could take the memory the collector needs. From an up-to-date `main`:
+After every merge to `main`, GitHub Actions runs the tests and publishes the images in `ghcr.io`, named after the commit. To put a version online: **Actions > Deploy > Run workflow**. Leave the version empty for the latest commit of `main`, or give the full commit id of an older one.
+
+On the server this runs `mops-deploy`, which:
+
+1. accepts only commits of `main`;
+2. takes `docker-compose.yml` and `Caddyfile` from that commit and downloads the images;
+3. backs up the database in `~/mops/backups` (the last 10, without arrivals and stop times, which can be computed again);
+4. starts the new version and waits for it to work; if it does not, the previous version is started again.
+
+The backend applies the database migrations when it starts. **Going back over a migration does not work:** an older version does not start on a newer database. Fix the problem in a new version instead.
+
+If a version needs a new setting, add it to `~/mops/.env` on the server **before** deploying it. The log of the deployment is public and does not say why a container failed; look on the server: `sudo docker compose logs --tail 50 backend`.
+
+## Set up the deployment from GitHub (once)
+
+`mops-deploy` runs as root and GitHub gets an SSH key that can only start it. On your computer:
 
 ```bash
-export TAG=$(git rev-parse --short HEAD)
+ssh-keygen -t ed25519 -N '' -C github-actions -f ~/.ssh/mops-deploy-key    # not in the repository
+scp deploy/mops-deploy.sh ~/.ssh/mops-deploy-key.pub mops:
+```
+
+On the server:
+
+```bash
+sudo install -o root -g root -m 755 mops-deploy.sh /usr/local/sbin/mops-deploy
+echo 'mops ALL=(root) NOPASSWD: /usr/local/sbin/mops-deploy' | sudo tee /etc/sudoers.d/mops-deploy
+sudo chmod 440 /etc/sudoers.d/mops-deploy && sudo visudo -c
+echo "restrict,command=\"sudo -n /usr/local/sbin/mops-deploy \\\"\$SSH_ORIGINAL_COMMAND\\\"\" $(cat mops-deploy-key.pub)" >> ~/.ssh/authorized_keys
+tail -1 ~/.ssh/authorized_keys    # restrict,command="sudo -n /usr/local/sbin/mops-deploy \"$SSH_ORIGINAL_COMMAND\"" ssh-ed25519 ...
+rm mops-deploy.sh mops-deploy-key.pub
+```
+
+Check the key from your computer: `ssh -i ~/.ssh/mops-deploy-key -o IdentitiesOnly=yes mops@<server IP> id` must answer `expected one full commit id`, not run `id`.
+
+In the repository settings on GitHub:
+
+1. **Environments**: create `production` and allow only the branch `main` to deploy to it.
+2. In this environment, add the secrets `DEPLOY_HOST` (the server's IP), `DEPLOY_SSH_KEY` (the content of `~/.ssh/mops-deploy-key`) and `DEPLOY_KNOWN_HOSTS` (the output of `ssh-keyscan -t ed25519 <server IP>`), and the variable `SITE_URL` (`https://<site>`).
+3. After the first images are published: make the packages `mops-backend` and `mops-web` public (**Package settings > Change visibility**), so that the server can download them without an account.
+
+Then delete `~/.ssh/mops-deploy-key` and its `.pub` file from your computer. When `mops-deploy.sh` changes, install it on the server again: it never updates itself.
+
+## Deploy without GitHub
+
+If GitHub Actions does not work, build on your computer, not on the server: a build there could take the memory the collector needs. From an up-to-date `main`:
+
+```bash
+export TAG=$(git rev-parse HEAD)
 SITE_ADDRESS=x POSTGRES_PASSWORD=x JWT_SECRET=x COLLECTOR_GID=0 docker compose -f deploy/docker-compose.yml build
 docker save ghcr.io/andreiopran/mops-backend:$TAG ghcr.io/andreiopran/mops-web:$TAG | gzip > /tmp/mops-$TAG.tar.gz
-rsync -a --progress /tmp/mops-$TAG.tar.gz mops:mops/
+rsync -a --progress /tmp/mops-$TAG.tar.gz deploy/docker-compose.yml deploy/Caddyfile mops:mops/
 ```
 
 On the server, with the same version:
@@ -67,9 +113,7 @@ sudo docker compose up -d --no-build
 sudo docker compose ps        # all four "Up", backend and db "healthy"
 ```
 
-The backend applies the database migrations when it starts. If `docker-compose.yml` or `Caddyfile` changed, copy them again first; after a `Caddyfile` change also run `sudo docker compose restart web`.
-
-**Going back:** set `TAG` to the previous version and run `up -d --no-build` again. This does not undo a database migration.
+After a `Caddyfile` change also run `sudo docker compose restart web`.
 
 ## Process the collected data
 
