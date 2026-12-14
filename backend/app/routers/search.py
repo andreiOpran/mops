@@ -5,6 +5,7 @@ real-time data.
 """
 
 from collections import defaultdict
+from collections.abc import Iterable
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Select, case, func, literal, select
@@ -73,7 +74,7 @@ def _search_lines(session: Session, feed_id: int, query: str) -> list[LineResult
         .limit(MAX_LINES)
     ).scalars().all()
 
-    termini = _termini(session, [route.id for route in routes])
+    termini = route_ends(session, routes)
     return [
         LineResult(
             route_id=route.route_id,
@@ -81,10 +82,17 @@ def _search_lines(session: Session, feed_id: int, query: str) -> list[LineResult
             route_type=route.route_type,
             vehicle_type=vehicle_type(route.route_type),
             color=route.color,
-            termini=termini.get(route.id) or _split_long_name(route.long_name),
+            termini=termini[route.id],
         )
         for route in routes
     ]
+
+
+def route_ends(session: Session, routes: Iterable[Route]) -> dict[int, list[str]]:
+    """Where each line starts and ends, by `Route.id`; empty when not known."""
+    routes = list(routes)
+    termini = _termini(session, [route.id for route in routes])
+    return {route.id: termini.get(route.id) or _split_long_name(route.long_name) for route in routes}
 
 
 def _termini(session: Session, route_pks: list[int]) -> dict[int, list[str]]:

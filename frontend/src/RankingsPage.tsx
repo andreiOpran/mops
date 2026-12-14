@@ -49,11 +49,13 @@ function Ranking({ title, shown, total, loading, onMore, children }: {
 
 // `longest`: the highest mean delay on the page, the same for both lists, so
 // the bars of a line and of a station can be compared.
-function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
+function RankedRow({ rank, href, badge, name, ends, hint, stats, longest }: {
   rank: number
   href: string
   badge?: ReactNode
   name: string
+  // where a line starts and ends
+  ends?: string
   hint?: string
   stats: RankedDelay
   longest: number
@@ -65,16 +67,15 @@ function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
         <span className="w-5 shrink-0 text-right text-muted-foreground tabular-nums">{rank}</span>
         {badge}
         <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex items-start justify-between gap-3 max-[359px]:gap-2">
-            <div className="min-w-0">
-              <div className="font-medium break-words">{name}</div>
-              <div className="truncate text-xs text-muted-foreground">
-                {stats.observation_count.toLocaleString('ro-RO')} observații
-              </div>
+          <div>
+            <div className="flex items-start justify-between gap-3 max-[359px]:gap-2">
+              <div className="min-w-0 font-medium break-words">{name}</div>
+              <div className="shrink-0 font-semibold tabular-nums">{minutes(stats.mean_delay_seconds)}</div>
             </div>
-            <div className="shrink-0 text-right tabular-nums">
-              <div className="font-semibold">{minutes(stats.mean_delay_seconds)}</div>
-              <div className="text-xs text-muted-foreground">{percent(Math.round(stats.on_time_pct))} la timp</div>
+            {ends && <div className="truncate text-sm">{ends}</div>}
+            <div className="flex justify-between gap-3 text-xs text-muted-foreground max-[359px]:gap-2">
+              <div className="truncate">{stats.observation_count.toLocaleString('ro-RO')} observații</div>
+              <div className="shrink-0 tabular-nums">{percent(Math.round(stats.on_time_pct))} la timp</div>
             </div>
           </div>
           <div aria-hidden className="h-1 overflow-hidden rounded-full bg-muted">
@@ -187,6 +188,8 @@ function RankingsPage() {
                   </span>
                 }
                 name={VEHICLE_LABELS[line.vehicle_type]}
+                ends={line.termini.join(' – ')}
+                hint={line.termini.join(' – ')}
                 stats={line}
                 longest={longest}
               />

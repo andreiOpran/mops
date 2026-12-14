@@ -23,6 +23,8 @@ class RankedLine(RankedDelay):
     short_name: str
     vehicle_type: VehicleType
     color: str | None
+    # Route ends, as in the search results.
+    termini: list[str]
 
 
 class RankedStation(RankedDelay):
