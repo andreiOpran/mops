@@ -108,12 +108,11 @@ package "Set de date (US-02, US-03, US-09)" #F7FBF4 {
     <<unique>> (service_date, trip_id, stop_sequence)
   }
 
-  entity collection_gaps {
+  entity collection_periods {
     * id : serial <<PK>>
     --
-    * started_at : timestamptz
+    * started_at : timestamptz <<unique>>
     * ended_at : timestamptz
-    * reason : text
   }
 }
 
