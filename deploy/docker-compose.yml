@@ -1,0 +1,81 @@
+# Production: database + API + web app behind Caddy (T-06). See README.md here.
+# Only Caddy is reachable from outside. The collector is not part of this: it
+# runs as its own systemd service and must keep running during deployments.
+name: mops-prod
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  db:
+    <<: *service
+    image: postgres:17
+    environment:
+      POSTGRES_USER: stb
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in deploy/.env}
+      POSTGRES_DB: stb
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    shm_size: 128m
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stb -d stb"]
+      interval: 10s
+      retries: 10
+
+  backend:
+    <<: *service
+    image: ghcr.io/andreiopran/mops-backend:${TAG:-latest}
+    build:
+      context: ../backend
+      args:
+        INSTALL: "."
+    user: "10001:10001"
+    environment:
+      DATABASE_URL: postgresql+psycopg://stb:${POSTGRES_PASSWORD}@db:5432/stb
+      JWT_SECRET: ${JWT_SECRET:?set it in deploy/.env}
+      COOKIE_SECURE: "true"
+    mem_limit: 384m
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=4)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  web:
+    <<: *service
+    image: ghcr.io/andreiopran/mops-web:${TAG:-latest}
+    build: ../frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set it in deploy/.env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # certificates: keep them, Let's Encrypt limits how often they are issued
+      - caddy-data:/data
+      - caddy-config:/config
+    mem_limit: 128m
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

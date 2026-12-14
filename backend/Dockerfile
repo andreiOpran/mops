@@ -5,7 +5,9 @@ WORKDIR /app
 
 COPY pyproject.toml ./
 COPY app ./app
-RUN pip install --no-cache-dir -e '.[dev]'
+# .[dev] adds the test tools; deploy/docker-compose.yml installs only "."
+ARG INSTALL=.[dev]
+RUN pip install --no-cache-dir -e "$INSTALL"
 
 COPY . .
 
