@@ -8,16 +8,39 @@ import { rankings, VEHICLE_LABELS, type RankedDelay, type Rankings } from './api
 import LineBadge from './LineBadge.tsx'
 import { MAX_NETWORK_DAYS, minutes, percent, rangeError as checkRange } from './format.ts'
 
-function Ranking({ title, empty, children }: { title: string; empty: boolean; children: ReactNode }) {
+const FIRST = 10
+const MORE = 20
+
+// `total`: how many are ranked; the button adds the next ones under the list.
+function Ranking({ title, shown, total, loading, onMore, children }: {
+  title: string
+  shown: number
+  total: number
+  loading: boolean
+  onMore: () => void
+  children: ReactNode
+}) {
   return (
     <section className="min-w-0 space-y-2">
-      <h2 className="px-1 text-sm font-medium text-muted-foreground">{title}</h2>
-      {empty ? (
+      <div className="flex items-baseline justify-between gap-3 px-1 text-sm text-muted-foreground">
+        <h2 className="font-medium">{title}</h2>
+        {shown < total && (
+          <span className="text-xs tabular-nums">
+            {shown} din {total.toLocaleString('ro-RO')}
+          </span>
+        )}
+      </div>
+      {total === 0 ? (
         <Notice>Prea puține observații în intervalul selectat.</Notice>
       ) : (
         <Card className="gap-0 py-0">
           <ol className="divide-y">{children}</ol>
         </Card>
+      )}
+      {shown < total && (
+        <Button variant="secondary" className="h-10 w-full" disabled={loading} onClick={onMore}>
+          {loading ? 'Se încarcă…' : `Arată încă ${Math.min(MORE, total - shown)}`}
+        </Button>
       )}
     </section>
   )
@@ -66,13 +89,16 @@ function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
 // The lines and stations with the highest mean delay over a period (US-13).
 function RankingsPage() {
   const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({})
+  // how many of each list to show; one request brings enough for both
+  const [wanted, setWanted] = useState({ lines: FIRST, stations: FIRST })
+  const limit = Math.max(wanted.lines, wanted.stations)
   const [data, setData] = useState<Rankings | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [rangeError, setRangeError] = useState<string | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
-    rankings(range, controller.signal)
+    rankings(range, limit, controller.signal)
       .then((result) => {
         setData(result)
         setError(null)
@@ -81,7 +107,7 @@ function RankingsPage() {
         if (err.name !== 'AbortError') setError(err.message)
       })
     return () => controller.abort()
-  }, [range])
+  }, [range, limit])
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -90,7 +116,10 @@ function RankingsPage() {
     const dateTo = String(form.get('date_to'))
     const problem = checkRange(dateFrom, dateTo, MAX_NETWORK_DAYS)
     setRangeError(problem)
-    if (!problem) setRange({ dateFrom, dateTo })
+    if (!problem) {
+      setRange({ dateFrom, dateTo })
+      setWanted({ lines: FIRST, stations: FIRST })
+    }
   }
 
   if (error) {
@@ -103,7 +132,9 @@ function RankingsPage() {
   }
   if (!data) return <LoadingCard />
 
-  const longest = Math.max(0, ...[...data.lines, ...data.stations].map((entry) => entry.mean_delay_seconds))
+  const lines = data.lines.slice(0, wanted.lines)
+  const stations = data.stations.slice(0, wanted.stations)
+  const longest = Math.max(0, ...[...lines, ...stations].map((entry) => entry.mean_delay_seconds))
 
   return (
     <div className="space-y-4">
@@ -136,8 +167,14 @@ function RankingsPage() {
         <Notice>{data.message}</Notice>
       ) : (
         <div className="grid items-start gap-x-3 gap-y-5 md:grid-cols-2">
-          <Ranking title="Linii" empty={data.lines.length === 0}>
-            {data.lines.map((line, i) => (
+          <Ranking
+            title="Linii"
+            shown={lines.length}
+            total={data.line_count}
+            loading={lines.length < Math.min(wanted.lines, data.line_count)}
+            onMore={() => setWanted({ ...wanted, lines: lines.length + MORE })}
+          >
+            {lines.map((line, i) => (
               <RankedRow
                 key={line.route_id}
                 rank={i + 1}
@@ -154,8 +191,14 @@ function RankingsPage() {
               />
             ))}
           </Ranking>
-          <Ranking title="Stații" empty={data.stations.length === 0}>
-            {data.stations.map((station, i) => (
+          <Ranking
+            title="Stații"
+            shown={stations.length}
+            total={data.station_count}
+            loading={stations.length < Math.min(wanted.stations, data.station_count)}
+            onMore={() => setWanted({ ...wanted, stations: stations.length + MORE })}
+          >
+            {stations.map((station, i) => (
               <RankedRow
                 key={station.station_id}
                 rank={i + 1}

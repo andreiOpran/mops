@@ -19,7 +19,8 @@ from app.transit import ON_TIME_MAX_SECONDS, ON_TIME_MIN_SECONDS, vehicle_type
 
 router = APIRouter(prefix="/api/rankings", tags=["rankings"])
 
-RANKING_SIZE = 10
+DEFAULT_LIMIT = 10
+MAX_LIMIT = 5000  # more than the lines and the stations of the network
 # One trip of a tram line already gives about 30 arrivals, all late together:
 # the minimum has to be more than a few trips.
 DEFAULT_MIN_OBSERVATIONS = 100
@@ -50,6 +51,15 @@ class Totals:
         }
 
 
+@dataclass
+class Ranked:
+    """Every ranked line and station, with its id, highest mean delay first."""
+
+    lines: list[tuple[str, Totals]]
+    stations: list[tuple[str, Totals]]
+    has_arrivals: bool
+
+
 class KeptRankings:
     """The rankings already computed, until the daily job processes another day.
 
@@ -61,12 +71,12 @@ class KeptRankings:
 
     def __init__(self) -> None:
         self._data = None
-        self._entries: dict[tuple, Rankings] = {}
+        self._entries: dict[tuple, Ranked] = {}
 
-    def get(self, data: datetime, key: tuple) -> Rankings | None:
+    def get(self, data: datetime, key: tuple) -> Ranked | None:
         return self._entries.get(key) if data == self._data else None
 
-    def put(self, data: datetime, key: tuple, value: Rankings) -> None:
+    def put(self, data: datetime, key: tuple, value: Ranked) -> None:
         if data != self._data or len(self._entries) >= self.MAX_ENTRIES:
             self._entries = {}
             self._data = data
@@ -83,6 +93,7 @@ def rankings(
     min_observations: int = Query(
         DEFAULT_MIN_OBSERVATIONS, ge=1, description="Lines and stations with fewer arrivals are left out"
     ),
+    limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT, description="How many lines and how many stations"),
     session: Session = Depends(get_session),
 ) -> Rankings:
     """The most delayed lines and stations of the network, highest mean delay first."""
@@ -90,21 +101,9 @@ def rankings(
     if (date_to - date_from).days + 1 > MAX_NETWORK_DAYS:
         raise HTTPException(422, f"Intervalul poate avea cel mult {MAX_NETWORK_DAYS} de zile.")
 
-    # Nothing to compare with on a developer's computer, where no day is processed.
-    data = session.scalar(select(func.max(ProcessedDay.processed_at)))
-    key = (date_from, date_to, min_observations)
-    if data is not None and (kept := _kept.get(data, key)):
-        return kept
-    result = _compute(session, date_from, date_to, min_observations)
-    if data is not None:
-        _kept.put(data, key, result)
-    return result
-
-
-def _compute(session: Session, date_from: date, date_to: date, min_observations: int) -> Rankings:
-    by_line, by_station = _totals(session, date_from, date_to)
-    top_lines = _top(by_line, min_observations)
-    top_stations = _top(by_station, min_observations)
+    ranked = _ranked(session, date_from, date_to, min_observations)
+    top_lines = ranked.lines[:limit]
+    top_stations = ranked.stations[:limit]
 
     routes = _latest_routes(session, {route_id for route_id, _ in top_lines})
     lines = []
@@ -123,7 +122,7 @@ def _compute(session: Session, date_from: date, date_to: date, min_observations:
 
     message = None
     if not top_lines and not top_stations:
-        message = TOO_FEW_MESSAGE if by_line else NO_DATA_MESSAGE
+        message = TOO_FEW_MESSAGE if ranked.has_arrivals else NO_DATA_MESSAGE
     return Rankings(
         date_from=date_from,
         date_to=date_to,
@@ -138,8 +137,23 @@ def _compute(session: Session, date_from: date, date_to: date, min_observations:
             )
             for station_id, totals in top_stations
         ],
+        line_count=len(ranked.lines),
+        station_count=len(ranked.stations),
         message=message,
     )
+
+
+def _ranked(session: Session, date_from: date, date_to: date, min_observations: int) -> Ranked:
+    # Nothing to compare with on a developer's computer, where no day is processed.
+    data = session.scalar(select(func.max(ProcessedDay.processed_at)))
+    key = (date_from, date_to, min_observations)
+    if data is not None and (kept := _kept.get(data, key)):
+        return kept
+    by_line, by_station = _totals(session, date_from, date_to)
+    ranked = Ranked(_sorted(by_line, min_observations), _sorted(by_station, min_observations), bool(by_line))
+    if data is not None:
+        _kept.put(data, key, ranked)
+    return ranked
 
 
 def _totals(session: Session, date_from: date, date_to: date) -> tuple[dict[str, Totals], dict[str, Totals]]:
@@ -170,8 +184,8 @@ def _totals(session: Session, date_from: date, date_to: date) -> tuple[dict[str,
     return by_line, by_station
 
 
-def _top(totals: dict[str, Totals], min_observations: int) -> list[tuple[str, Totals]]:
+def _sorted(totals: dict[str, Totals], min_observations: int) -> list[tuple[str, Totals]]:
     """Highest mean delay first; on a tie, more observations, then the id."""
     enough = [(key, t) for key, t in totals.items() if t.observations >= min_observations]
     enough.sort(key=lambda item: (-item[1].mean, -item[1].observations, item[0]))
-    return enough[:RANKING_SIZE]
+    return enough

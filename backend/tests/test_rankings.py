@@ -161,6 +161,47 @@ def test_a_stop_missing_from_the_newest_schedule_is_left_out(client, db_session,
     assert body["lines"][0]["observation_count"] == 2  # the line keeps both
 
 
+# --- more than 10 ---
+
+
+@pytest.fixture
+def twelve(schedule: Schedule) -> None:
+    """Lines 100-111 and stations 00-11; the higher the number, the later."""
+    for n in range(12):
+        stop = schedule.stop(f"P{n:02}", f"Statia {n:02}")
+        trip = schedule.trip(schedule.route(str(100 + n)), 0, "Capat", [stop])
+        schedule.arrival(trip, n * 10, today(), stop_id=stop.stop_id)
+
+
+def test_more_can_be_asked_for(client, twelve):
+    body = get_rankings(client, limit=11)
+
+    assert line_names(body) == [str(n) for n in range(111, 100, -1)]
+    assert station_names(body) == [f"Statia {n:02}" for n in range(11, 0, -1)]
+
+
+def test_the_answer_says_how_many_are_ranked_in_total(client, twelve):
+    body = get_rankings(client)
+    assert (len(body["lines"]), body["line_count"]) == (10, 12)
+    assert (len(body["stations"]), body["station_count"]) == (10, 12)
+
+    # those below the minimum can't be reached by asking for more
+    body = get_rankings(client, min_observations=2, limit=100)
+    assert (body["line_count"], body["station_count"]) == (0, 0)
+
+
+def test_a_limit_above_the_total_returns_everything(client, twelve):
+    body = get_rankings(client, limit=5000)
+
+    assert len(body["lines"]) == 12
+    assert len(body["stations"]) == 12
+
+
+@pytest.mark.parametrize("limit", [0, 5001])
+def test_a_limit_out_of_range_is_refused(client, limit):
+    assert client.get("/api/rankings", params={"limit": limit}).status_code == 422
+
+
 # --- minimum number of observations ---
 
 

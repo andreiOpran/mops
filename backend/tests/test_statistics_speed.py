@@ -155,6 +155,16 @@ def test_rankings_of_other_days_or_another_minimum_are_not_mixed_up(client, db_s
     assert observations(client) == 2
 
 
+def test_more_rankings_come_from_the_same_computation(client, db_session, schedule, trips):
+    """Asking for more must not read the whole network again."""
+    process(db_session, today(), hour=1)
+    assert observations(client, limit=1) == 1
+
+    schedule.arrival(trips[0], 120, today() - timedelta(days=2), stop_id="A")
+
+    assert observations(client, limit=10) == 2
+
+
 def test_rankings_are_not_kept_without_processed_days(client, schedule, trips):
     """On a developer's computer the arrivals are added by hand."""
     assert observations(client) == 2
