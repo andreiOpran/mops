@@ -28,11 +28,24 @@ function ViewWatcher({ onView }: { onView: (view: View) => void }) {
   return null
 }
 
-function FlyTo({ stop }: { stop: StationPoint | null }) {
+// `zoomIn`: for a stop found by searching; one tapped on the map keeps the zoom.
+type Target = { stop: StationPoint; zoomIn: boolean }
+
+// Brings the chosen stop into the part of the map that stays visible: on phones
+// the panel covers the lower 62%, so the stop goes at a quarter of the height.
+function FlyTo({ target }: { target: Target | null }) {
   const map = useMap()
   useEffect(() => {
-    if (stop) map.flyTo([stop.lat, stop.lon], Math.max(map.getZoom(), STOP_ZOOM), { duration: 0.6 })
-  }, [map, stop])
+    if (!target) return
+    const { stop, zoomIn } = target
+    const phone = !window.matchMedia('(min-width: 768px)').matches
+    if (!zoomIn && !phone) return // beside the panel, nothing to uncover
+    const height = map.getSize().y
+    if (!zoomIn && map.latLngToContainerPoint([stop.lat, stop.lon]).y < height / 3) return
+    const zoom = zoomIn ? Math.max(map.getZoom(), STOP_ZOOM) : map.getZoom()
+    const middle = map.project([stop.lat, stop.lon], zoom).add([0, phone ? height / 4 : 0])
+    map.flyTo(map.unproject(middle, zoom), zoom, { duration: 0.6 })
+  }, [map, target])
   return null
 }
 
@@ -85,12 +98,12 @@ function StopPanel({ stop, onClose }: { stop: StationPoint; onClose: () => void 
 function MapPage() {
   const { stations, error } = useStations()
   const [selected, setSelected] = useKept<StationPoint | null>('selected', null)
-  const [flyTarget, setFlyTarget] = useState<StationPoint | null>(null)
+  const [flyTarget, setFlyTarget] = useState<Target | null>(null)
   const [view, setView] = useKept<View>('view', { center: BUCHAREST, zoom: 13 })
 
-  function choose(stop: StationPoint) {
+  function choose(stop: StationPoint, zoomIn: boolean) {
     setSelected(stop)
-    setFlyTarget(stop)
+    setFlyTarget({ stop, zoomIn })
   }
 
   return (
@@ -103,15 +116,21 @@ function MapPage() {
           maxZoom={19}
         />
         <ViewWatcher onView={setView} />
-        <FlyTo stop={flyTarget} />
+        <FlyTo target={flyTarget} />
         {stations && (
-          <StopDots stations={stations} zoom={view.zoom} selectedId={selected?.station_id} onSelect={setSelected} />
+          <StopDots
+            stations={stations}
+            zoom={view.zoom}
+            selectedId={selected?.station_id}
+            onSelect={(stop) => choose(stop, false)}
+          />
         )}
       </MapContainer>
 
+      {/* above the panel (1000), so the results are not hidden behind it */}
       <SearchBox
-        onStation={(station) => choose(station)}
-        className="absolute top-3 right-3 left-3 z-[1000] md:right-auto md:w-96"
+        onStation={(station) => choose(station, true)}
+        className="absolute top-3 right-3 left-3 z-[1010] md:right-auto md:w-96"
       />
 
       {error && (

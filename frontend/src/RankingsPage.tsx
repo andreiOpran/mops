@@ -61,13 +61,13 @@ function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
   const share = longest > 0 ? Math.max(0, stats.mean_delay_seconds / longest) : 0
   return (
     <li>
-      <a href={href} title={hint} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/60 active:bg-muted">
+      <a href={href} title={hint} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/60 active:bg-muted max-[359px]:px-3">
         <span className="w-5 shrink-0 text-right text-muted-foreground tabular-nums">{rank}</span>
         {badge}
         <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-3 max-[359px]:gap-2">
             <div className="min-w-0">
-              <div className="truncate font-medium">{name}</div>
+              <div className="font-medium break-words">{name}</div>
               <div className="truncate text-xs text-muted-foreground">
                 {stats.observation_count.toLocaleString('ro-RO')} observații
               </div>
@@ -81,7 +81,7 @@ function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
             <div className="h-full rounded-full bg-muted-foreground/50" style={{ width: `${100 * share}%` }} />
           </div>
         </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground max-[359px]:hidden" />
       </a>
     </li>
   )

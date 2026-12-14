@@ -13,7 +13,16 @@ function Field({ name, label, type, defaultValue, required }: {
       <Label htmlFor={name} className="text-xs text-muted-foreground">
         {label}
       </Label>
-      <Input id={name} name={name} type={type} defaultValue={defaultValue} required={required} className="h-10" />
+      {/* appearance-none: iPhones otherwise give the field its own width, wider than its
+          column. The picker icon is left out where it would hide the year. */}
+      <Input
+        id={name}
+        name={name}
+        type={type}
+        defaultValue={defaultValue}
+        required={required}
+        className="h-10 appearance-none dark:scheme-dark max-[359px]:[&::-webkit-calendar-picker-indicator]:hidden"
+      />
     </div>
   )
 }

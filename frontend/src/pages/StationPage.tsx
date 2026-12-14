@@ -35,7 +35,7 @@ export function StationLines({ stats }: { stats: StationStats }) {
               >
                 <LineBadge number={line.short_name} color={line.color} />
                 <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="truncate text-sm font-medium">{line.headsign ? `Spre ${line.headsign}` : 'Linie'}</div>
+                  <div className="text-sm font-medium break-words">{line.headsign ? `Spre ${line.headsign}` : 'Linie'}</div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <StatusBadge onTimePct={line.on_time_pct} observations={line.observation_count} />
                     {line.median_delay_seconds !== null && line.observation_count >= MIN_OBSERVATIONS && (
