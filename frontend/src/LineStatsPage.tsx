@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { BackLink, ErrorMessage, LoadingCard, Metric, Notice } from '@/components/common'
 import { DateFields } from '@/components/fields'
+import { useKept } from '@/navigation'
 import { exportUrl, lineStats, VEHICLE_LABELS, type LineStats } from './api.ts'
 import LineBadge from './LineBadge.tsx'
 import LineDistribution from './LineDistribution.tsx'
@@ -11,7 +12,7 @@ import LinePatterns from './LinePatterns.tsx'
 import { minutes, percent, rangeError as checkRange } from './format.ts'
 
 function LineStatsPage({ routeId }: { routeId: string }) {
-  const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({})
+  const [range, setRange] = useKept<{ dateFrom?: string; dateTo?: string }>('range', {})
   const [stats, setStats] = useState<LineStats | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [rangeError, setRangeError] = useState<string | null>(null)

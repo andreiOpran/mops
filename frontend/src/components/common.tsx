@@ -1,14 +1,21 @@
-import type { ReactNode } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { AlertCircle, ArrowLeft } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { goBack } from '@/navigation'
 
+// To the page the visitor came from. `href` is for when there is none (the page
+// was opened directly) and for opening it in a new tab.
 export function BackLink({ href = '#/' }: { href?: string }) {
+  function onClick(event: MouseEvent) {
+    const newTab = event.ctrlKey || event.metaKey || event.shiftKey
+    if (!newTab && goBack()) event.preventDefault()
+  }
   return (
     <Button variant="ghost" size="sm" asChild className="-ml-2">
-      <a href={href}>
+      <a href={href} onClick={onClick}>
         <ArrowLeft />
         Înapoi
       </a>

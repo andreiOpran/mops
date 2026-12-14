@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { BackLink, ErrorMessage, LoadingCard, Notice } from '@/components/common'
 import { DateFields } from '@/components/fields'
+import { useKept } from '@/navigation'
 import { rankings, VEHICLE_LABELS, type RankedDelay, type Rankings } from './api.ts'
 import LineBadge from './LineBadge.tsx'
 import { MAX_NETWORK_DAYS, minutes, percent, rangeError as checkRange } from './format.ts'
@@ -88,9 +89,9 @@ function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
 
 // The lines and stations with the highest mean delay over a period (US-13).
 function RankingsPage() {
-  const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({})
+  const [range, setRange] = useKept<{ dateFrom?: string; dateTo?: string }>('range', {})
   // how many of each list to show; one request brings enough for both
-  const [wanted, setWanted] = useState({ lines: FIRST, stations: FIRST })
+  const [wanted, setWanted] = useKept('wanted', { lines: FIRST, stations: FIRST })
   const limit = Math.max(wanted.lines, wanted.stations)
   const [data, setData] = useState<Rankings | null>(null)
   const [error, setError] = useState<string | null>(null)

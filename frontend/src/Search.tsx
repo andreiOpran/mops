@@ -3,6 +3,7 @@ import { ChevronRight, MapPin, Search as SearchIcon } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { ErrorMessage, Notice } from '@/components/common'
+import { useKept } from '@/navigation'
 import { search, VEHICLE_LABELS, type SearchResponse } from './api.ts'
 import LineBadge from './LineBadge.tsx'
 
@@ -29,7 +30,7 @@ function ResultLink({ href, children }: { href: string; children: ReactNode }) {
 }
 
 function Search({ base = '' }: { base?: string }) {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useKept('search', '')
   const [result, setResult] = useState<SearchResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
 

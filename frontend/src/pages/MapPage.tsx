@@ -8,14 +8,23 @@ import { ErrorMessage, Notice } from '@/components/common'
 import SearchBox from '@/components/SearchBox'
 import StopDots from '@/components/StopDots'
 import { stationStats, type StationPoint, type StationStats } from '@/api'
+import { useKept } from '@/navigation'
 import { StationLines } from '@/pages/StationPage'
 import { useStations } from '@/stations'
 
 const BUCHAREST: [number, number] = [44.4325, 26.1039]
 const STOP_ZOOM = 16
 
-function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
-  const map = useMapEvents({ zoomend: () => onZoom(map.getZoom()) })
+type View = { center: [number, number]; zoom: number }
+
+function ViewWatcher({ onView }: { onView: (view: View) => void }) {
+  const map = useMapEvents({
+    // also after a zoom
+    moveend: () => {
+      const { lat, lng } = map.getCenter()
+      onView({ center: [lat, lng], zoom: map.getZoom() })
+    },
+  })
   return null
 }
 
@@ -75,9 +84,9 @@ function StopPanel({ stop, onClose }: { stop: StationPoint; onClose: () => void 
 
 function MapPage() {
   const { stations, error } = useStations()
-  const [selected, setSelected] = useState<StationPoint | null>(null)
+  const [selected, setSelected] = useKept<StationPoint | null>('selected', null)
   const [flyTarget, setFlyTarget] = useState<StationPoint | null>(null)
-  const [zoom, setZoom] = useState(13)
+  const [view, setView] = useKept<View>('view', { center: BUCHAREST, zoom: 13 })
 
   function choose(stop: StationPoint) {
     setSelected(stop)
@@ -86,17 +95,17 @@ function MapPage() {
 
   return (
     <div className="relative h-full">
-      <MapContainer center={BUCHAREST} zoom={13} preferCanvas zoomControl={false} className="map-muted h-full w-full">
+      <MapContainer center={view.center} zoom={view.zoom} preferCanvas zoomControl={false} className="map-muted h-full w-full">
         {/* OpenStreetMap tiles with their colours toned down (index.css), so the stops stand out */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxZoom={19}
         />
-        <ZoomWatcher onZoom={setZoom} />
+        <ViewWatcher onView={setView} />
         <FlyTo stop={flyTarget} />
         {stations && (
-          <StopDots stations={stations} zoom={zoom} selectedId={selected?.station_id} onSelect={setSelected} />
+          <StopDots stations={stations} zoom={view.zoom} selectedId={selected?.station_id} onSelect={setSelected} />
         )}
       </MapContainer>
 
