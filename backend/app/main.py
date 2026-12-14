@@ -7,6 +7,7 @@ from app.routers.arrivals import router as arrivals_router
 from app.routers.auth import router as auth_router
 from app.routers.coverage import router as coverage_router
 from app.routers.export import router as export_router
+from app.routers.favorites import router as favorites_router
 from app.routers.lines import router as lines_router
 from app.routers.rankings import router as rankings_router
 from app.routers.search import router as search_router
@@ -33,8 +34,9 @@ app = FastAPI(
 )
 app.add_middleware(RateLimitMiddleware)
 app.include_router(search_router)
-# The accounts serve the web app only: not part of the public API.
+# The accounts and favorites serve the web app only: not part of the public API.
 app.include_router(auth_router, include_in_schema=False)
+app.include_router(favorites_router, include_in_schema=False)
 app.include_router(lines_router)
 app.include_router(stops_router)
 app.include_router(stations_router)
