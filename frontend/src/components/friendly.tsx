@@ -1,6 +1,8 @@
 import { Check, Clock, Minus, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { MIN_OBSERVATIONS, typicalDelay, verdict, worstCaseDelay, type Verdict } from '@/friendly'
+import Bars from '@/components/Bars'
+import { minutes } from '@/format'
+import { hourRange, MIN_OBSERVATIONS, typicalDelay, verdict, worstCaseDelay, type Verdict } from '@/friendly'
 
 const STYLE: Record<Verdict['tone'], { tile: string; text: string; bar: string; icon: LucideIcon }> = {
   good: { tile: 'bg-good text-good-foreground', text: 'text-good-foreground', bar: 'bg-good-accent', icon: Check },
@@ -88,29 +90,30 @@ export function DelaySummary({ stats }: {
 }
 
 // 24 slim bars, one per hour of the day; the worst hours in the "poor" tone.
+// Pointing at an hour or tapping it shows its mean delay.
 export function HourStrip({
   hours,
   worst,
 }: {
-  hours: { hour: number; mean_delay_seconds: number | null }[]
+  hours: { hour: number; mean_delay_seconds: number | null; observation_count: number }[]
   worst: number[]
 }) {
-  const max = Math.max(1, ...hours.map((h) => Math.max(0, h.mean_delay_seconds ?? 0)))
   return (
     <div>
-      <div className="flex h-20 items-end gap-[3px]">
-        {hours.map((h) => (
-          <div
-            key={h.hour}
-            title={`${String(h.hour).padStart(2, '0')}:00`}
-            className={cn(
-              'flex-1 rounded-[2px]',
-              h.mean_delay_seconds === null ? 'bg-transparent' : worst.includes(h.hour) ? 'bg-poor-accent' : 'bg-muted-foreground/20',
-            )}
-            style={{ height: `${Math.max(6, (Math.max(0, h.mean_delay_seconds ?? 0) / max) * 100)}%` }}
-          />
-        ))}
-      </div>
+      <Bars
+        title="Întârzierea medie pe ore"
+        bars={hours.map((h) => ({
+          label: hourRange(h.hour),
+          tick: '',
+          value: h.mean_delay_seconds,
+          count: h.observation_count,
+          highlighted: worst.includes(h.hour),
+        }))}
+        format={minutes}
+        height={80}
+        bare
+        highlightColor="var(--poor-accent)"
+      />
       <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground tabular-nums">
         <span>00</span>
         <span>06</span>
