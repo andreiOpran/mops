@@ -289,11 +289,18 @@ export type Rankings = {
   min_observations: number
   lines: (RankedDelay & { route_id: string; short_name: string; vehicle_type: VehicleType; color: string | null })[]
   stations: (RankedDelay & { station_id: string; name: string; description: string | null })[]
+  // ranked in total, not only the ones returned
+  line_count: number
+  station_count: number
   message: string | null
 }
 
-export function rankings(range: { dateFrom?: string; dateTo?: string }, signal?: AbortSignal): Promise<Rankings> {
-  const params = new URLSearchParams()
+export function rankings(
+  range: { dateFrom?: string; dateTo?: string },
+  limit: number,
+  signal?: AbortSignal,
+): Promise<Rankings> {
+  const params = new URLSearchParams({ limit: String(limit) })
   if (range.dateFrom) params.set('date_from', range.dateFrom)
   if (range.dateTo) params.set('date_to', range.dateTo)
   return getJson<Rankings>(`/api/rankings?${params}`, signal)

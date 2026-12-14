@@ -38,8 +38,11 @@ class Rankings(BaseModel):
     date_to: date
     # Lines and stations with fewer arrivals are left out.
     min_observations: int
-    # Highest mean delay first, at most 10 of each.
+    # Highest mean delay first, at most `limit` of each.
     lines: list[RankedLine]
     stations: list[RankedStation]
+    # How many are ranked in total: the largest useful `limit`.
+    line_count: int
+    station_count: int
     # Set when both lists are empty: no arrivals at all, or too few.
     message: str | None

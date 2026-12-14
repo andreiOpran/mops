@@ -139,6 +139,7 @@
 - Cerințe: FR-12
 - Criterii de acceptare (draft):
   - Se afișează primele 10 linii și primele 10 stații după întârzierea medie, pe intervalul ales.
+  - La cerere se afișează și următoarele, câte 20, până la sfârșitul clasamentului.
   - Intră în clasament doar liniile și stațiile cu un număr minim de observații.
 
 ## Conturi
