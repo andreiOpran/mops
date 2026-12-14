@@ -2,6 +2,7 @@
 
 from app.models.accounts import User, UserSession
 from app.models.arrivals import Arrival
+from app.models.coverage import CollectionPeriod
 from app.models.gtfs import (
     Agency,
     FeedVersion,
@@ -16,6 +17,7 @@ from app.models.gtfs import (
 __all__ = [
     "Agency",
     "Arrival",
+    "CollectionPeriod",
     "FeedVersion",
     "Route",
     "Service",

@@ -1,6 +1,8 @@
 // Formatting and checks shared by the statistics pages.
 
 export const MAX_RANGE_DAYS = 366
+// Statistics of the whole network, not of one line or station.
+export const MAX_NETWORK_DAYS = 31
 
 // "+1,5 min" / "-0,8 min"
 export function minutes(seconds: number): string {
@@ -18,9 +20,9 @@ export function days(from: string, to: string): number {
 }
 
 // Error for a date range the API would reject, or null.
-export function rangeError(dateFrom: string, dateTo: string): string | null {
+export function rangeError(dateFrom: string, dateTo: string, maxDays = MAX_RANGE_DAYS): string | null {
   // ISO dates compare correctly as strings.
   if (dateFrom > dateTo) return 'Data de început trebuie să fie înaintea datei de sfârșit.'
-  if (days(dateFrom, dateTo) > MAX_RANGE_DAYS) return `Intervalul poate avea cel mult ${MAX_RANGE_DAYS} de zile.`
+  if (days(dateFrom, dateTo) > maxDays) return `Intervalul poate avea cel mult ${maxDays} de zile.`
   return null
 }

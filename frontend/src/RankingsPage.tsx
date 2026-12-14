@@ -1,0 +1,176 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { BackLink, ErrorMessage, LoadingCard, Notice } from '@/components/common'
+import { DateFields } from '@/components/fields'
+import { rankings, VEHICLE_LABELS, type RankedDelay, type Rankings } from './api.ts'
+import LineBadge from './LineBadge.tsx'
+import { MAX_NETWORK_DAYS, minutes, percent, rangeError as checkRange } from './format.ts'
+
+function Ranking({ title, empty, children }: { title: string; empty: boolean; children: ReactNode }) {
+  return (
+    <section className="min-w-0 space-y-2">
+      <h2 className="px-1 text-sm font-medium text-muted-foreground">{title}</h2>
+      {empty ? (
+        <Notice>Prea puține observații în intervalul selectat.</Notice>
+      ) : (
+        <Card className="gap-0 py-0">
+          <ol className="divide-y">{children}</ol>
+        </Card>
+      )}
+    </section>
+  )
+}
+
+// `longest`: the highest mean delay on the page, the same for both lists, so
+// the bars of a line and of a station can be compared.
+function RankedRow({ rank, href, badge, name, hint, stats, longest }: {
+  rank: number
+  href: string
+  badge?: ReactNode
+  name: string
+  hint?: string
+  stats: RankedDelay
+  longest: number
+}) {
+  const share = longest > 0 ? Math.max(0, stats.mean_delay_seconds / longest) : 0
+  return (
+    <li>
+      <a href={href} title={hint} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/60 active:bg-muted">
+        <span className="w-5 shrink-0 text-right text-muted-foreground tabular-nums">{rank}</span>
+        {badge}
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="truncate font-medium">{name}</div>
+              <div className="truncate text-xs text-muted-foreground">
+                {stats.observation_count.toLocaleString('ro-RO')} observații
+              </div>
+            </div>
+            <div className="shrink-0 text-right tabular-nums">
+              <div className="font-semibold">{minutes(stats.mean_delay_seconds)}</div>
+              <div className="text-xs text-muted-foreground">{percent(Math.round(stats.on_time_pct))} la timp</div>
+            </div>
+          </div>
+          <div aria-hidden className="h-1 overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-muted-foreground/50" style={{ width: `${100 * share}%` }} />
+          </div>
+        </div>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      </a>
+    </li>
+  )
+}
+
+// The lines and stations with the highest mean delay over a period (US-13).
+function RankingsPage() {
+  const [range, setRange] = useState<{ dateFrom?: string; dateTo?: string }>({})
+  const [data, setData] = useState<Rankings | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [rangeError, setRangeError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    rankings(range, controller.signal)
+      .then((result) => {
+        setData(result)
+        setError(null)
+      })
+      .catch((err: Error) => {
+        if (err.name !== 'AbortError') setError(err.message)
+      })
+    return () => controller.abort()
+  }, [range])
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const dateFrom = String(form.get('date_from'))
+    const dateTo = String(form.get('date_to'))
+    const problem = checkRange(dateFrom, dateTo, MAX_NETWORK_DAYS)
+    setRangeError(problem)
+    if (!problem) setRange({ dateFrom, dateTo })
+  }
+
+  if (error) {
+    return (
+      <div className="space-y-4">
+        <BackLink href="#/analysis" />
+        <ErrorMessage>{error}</ErrorMessage>
+      </div>
+    )
+  }
+  if (!data) return <LoadingCard />
+
+  const longest = Math.max(0, ...[...data.lines, ...data.stations].map((entry) => entry.mean_delay_seconds))
+
+  return (
+    <div className="space-y-4">
+      <BackLink href="#/analysis" />
+      <div>
+        <h1 className="text-xl font-semibold">Clasamente</h1>
+        <p className="text-sm text-muted-foreground">
+          Cele mai mari întârzieri medii, dintre liniile și stațiile cu cel puțin {data.min_observations} de observații.
+        </p>
+      </div>
+
+      <Card size="sm">
+        <CardContent>
+          {/* key: reset the inputs to the range the server actually used */}
+          <form
+            onSubmit={onSubmit}
+            key={`${data.date_from}/${data.date_to}`}
+            className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
+          >
+            <DateFields dateFrom={data.date_from} dateTo={data.date_to} />
+            <Button type="submit" className="col-span-2 h-10 sm:col-span-1">
+              Afișează
+            </Button>
+          </form>
+          {rangeError && <p className="mt-2 text-sm text-destructive">{rangeError}</p>}
+        </CardContent>
+      </Card>
+
+      {data.message ? (
+        <Notice>{data.message}</Notice>
+      ) : (
+        <div className="grid items-start gap-x-3 gap-y-5 md:grid-cols-2">
+          <Ranking title="Linii" empty={data.lines.length === 0}>
+            {data.lines.map((line, i) => (
+              <RankedRow
+                key={line.route_id}
+                rank={i + 1}
+                href={`#/analysis/lines/${encodeURIComponent(line.route_id)}`}
+                badge={
+                  // same width for "41" and "N119", so the names line up
+                  <span className="flex w-13 shrink-0">
+                    <LineBadge number={line.short_name} color={line.color} />
+                  </span>
+                }
+                name={VEHICLE_LABELS[line.vehicle_type]}
+                stats={line}
+                longest={longest}
+              />
+            ))}
+          </Ranking>
+          <Ranking title="Stații" empty={data.stations.length === 0}>
+            {data.stations.map((station, i) => (
+              <RankedRow
+                key={station.station_id}
+                rank={i + 1}
+                href={`#/stations/${encodeURIComponent(station.station_id)}`}
+                name={station.name}
+                hint={station.description ?? undefined}
+                stats={station}
+                longest={longest}
+              />
+            ))}
+          </Ranking>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default RankingsPage

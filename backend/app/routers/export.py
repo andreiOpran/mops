@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.models import Arrival, Route, Stop
-from app.stats import date_range
+from app.stats import MAX_NETWORK_DAYS, date_range
 from app.transit import BUCHAREST
 
 router = APIRouter(prefix="/api/export", tags=["export"])
@@ -39,8 +39,6 @@ COLUMNS = [
     "method",
     "vehicle_id",
 ]
-# Without a line or a stop, the whole network: hundreds of thousands of rows a day.
-MAX_UNFILTERED_DAYS = 31
 FETCH_ROWS = 5000  # rows per batch from the server-side cursor
 CHUNK_ROWS = 1000  # rows per chunk sent to the client
 
@@ -57,9 +55,9 @@ def export_arrivals(
     still waiting for its delay, or at the first stop of its trip, has empty
     scheduled_at and delay_seconds). Times are ISO 8601, Bucharest time."""
     date_from, date_to = date_range(date_from, date_to)
-    if route_id is None and stop_id is None and (date_to - date_from).days + 1 > MAX_UNFILTERED_DAYS:
+    if route_id is None and stop_id is None and (date_to - date_from).days + 1 > MAX_NETWORK_DAYS:
         raise HTTPException(
-            422, f"Fără linie sau stație, intervalul poate avea cel mult {MAX_UNFILTERED_DAYS} de zile."
+            422, f"Fără linie sau stație, intervalul poate avea cel mult {MAX_NETWORK_DAYS} de zile."
         )
     # Checked before streaming: once the first chunk is sent the status is 200.
     if route_id is not None and session.scalar(select(Route.id).where(Route.route_id == route_id).limit(1)) is None:

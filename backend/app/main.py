@@ -5,8 +5,10 @@ from app.db import database_ok
 from app.ratelimit import RateLimitMiddleware
 from app.routers.arrivals import router as arrivals_router
 from app.routers.auth import router as auth_router
+from app.routers.coverage import router as coverage_router
 from app.routers.export import router as export_router
 from app.routers.lines import router as lines_router
+from app.routers.rankings import router as rankings_router
 from app.routers.search import router as search_router
 from app.routers.stations import router as stations_router
 from app.routers.stops import router as stops_router
@@ -37,6 +39,8 @@ app.include_router(lines_router)
 app.include_router(stops_router)
 app.include_router(stations_router)
 app.include_router(export_router)
+app.include_router(coverage_router)
+app.include_router(rankings_router)
 app.include_router(arrivals_router)
 
 

@@ -1,0 +1,30 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		# OpenStreetMap refuses tile requests without a Referer: do not use no-referrer
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	# The web app uses hash routes (#/map), so every page is index.html.
+	handle {
+		root * /srv
+		# Vite puts a content hash in the names under /assets: safe to keep forever
+		@assets {
+			path /assets/*
+			file
+		}
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control no-cache
+		header / Cache-Control no-cache
+		file_server
+	}
+}
