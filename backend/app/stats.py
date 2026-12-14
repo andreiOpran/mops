@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Response
 from sqlalchemy import func
 
 from app.models import Arrival
@@ -13,6 +13,14 @@ DEFAULT_RANGE_DAYS = 7
 MAX_RANGE_DAYS = 366
 # Without a line or a stop, the whole network: hundreds of thousands of arrivals a day.
 MAX_NETWORK_DAYS = 31
+
+
+def keep_in_browser(response: Response) -> None:
+    """Route dependency: going back to a page does not compute it again.
+
+    Only for a few minutes, because new delays are added once a day.
+    """
+    response.headers["Cache-Control"] = "public, max-age=300"
 
 
 def date_range(date_from: date | None, date_to: date | None) -> tuple[date, date]:

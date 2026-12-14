@@ -22,6 +22,7 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.arrivals.cli import main as detect_arrivals
@@ -70,6 +71,11 @@ def main(
             _process(session_factory, args.archive, day)
         except Exception:
             return _failed(f"could not process {day}")
+    if days:
+        try:
+            _vacuum(session_factory)
+        except Exception:
+            return _failed("could not vacuum the arrivals: the statistics are slower until the next day")
     return 0
 
 
@@ -97,6 +103,18 @@ def _process(session_factory: SessionFactory, archive: Path, day: date) -> None:
         f"{stats.unmatched} without a match in the timetable",
         flush=True,
     )
+
+
+def _vacuum(session_factory: SessionFactory) -> None:
+    """Let the statistics of the new days be read from the indexes alone.
+
+    PostgreSQL would do it by itself only after millions of new arrivals.
+    """
+    with session_factory() as session:
+        engine = session.get_bind().engine
+    # not allowed inside a transaction
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        connection.execute(text("VACUUM (ANALYZE) arrivals"))
 
 
 def _positions(archive: Path, day: date) -> Path:

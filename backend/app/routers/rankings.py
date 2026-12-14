@@ -2,14 +2,14 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.models import Arrival
+from app.models import Arrival, ProcessedDay
 from app.routers.stops import _latest_routes
 from app.schemas.lines import NO_DATA_MESSAGE
 from app.schemas.rankings import TOO_FEW_MESSAGE, RankedLine, RankedStation, Rankings
@@ -50,6 +50,32 @@ class Totals:
         }
 
 
+class KeptRankings:
+    """The rankings already computed, until the daily job processes another day.
+
+    They read every arrival of the network, which takes seconds. Kept in memory:
+    the API runs as a single process.
+    """
+
+    MAX_ENTRIES = 200  # anyone can ask for any interval
+
+    def __init__(self) -> None:
+        self._data = None
+        self._entries: dict[tuple, Rankings] = {}
+
+    def get(self, data: datetime, key: tuple) -> Rankings | None:
+        return self._entries.get(key) if data == self._data else None
+
+    def put(self, data: datetime, key: tuple, value: Rankings) -> None:
+        if data != self._data or len(self._entries) >= self.MAX_ENTRIES:
+            self._entries = {}
+            self._data = data
+        self._entries[key] = value
+
+
+_kept = KeptRankings()
+
+
 @router.get("")
 def rankings(
     date_from: date | None = Query(None, description="First service day (default: 6 days before date_to)"),
@@ -64,6 +90,18 @@ def rankings(
     if (date_to - date_from).days + 1 > MAX_NETWORK_DAYS:
         raise HTTPException(422, f"Intervalul poate avea cel mult {MAX_NETWORK_DAYS} de zile.")
 
+    # Nothing to compare with on a developer's computer, where no day is processed.
+    data = session.scalar(select(func.max(ProcessedDay.processed_at)))
+    key = (date_from, date_to, min_observations)
+    if data is not None and (kept := _kept.get(data, key)):
+        return kept
+    result = _compute(session, date_from, date_to, min_observations)
+    if data is not None:
+        _kept.put(data, key, result)
+    return result
+
+
+def _compute(session: Session, date_from: date, date_to: date, min_observations: int) -> Rankings:
     by_line, by_station = _totals(session, date_from, date_to)
     top_lines = _top(by_line, min_observations)
     top_stations = _top(by_station, min_observations)

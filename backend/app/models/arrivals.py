@@ -30,8 +30,27 @@ class Arrival(Base):
     __table_args__ = (
         # one arrival per (service day, trip, stop): reprocessing adds nothing
         UniqueConstraint("service_date", "trip_id", "stop_sequence"),
-        Index("ix_arrivals_route_day", "route_id", "service_date"),
-        Index("ix_arrivals_stop_day", "stop_id", "service_date"),
+        # They hold every column the statistics read, so the table itself is not
+        # needed: the arrivals of a line are spread over all of it (NFR-04).
+        Index(
+            "ix_arrivals_line_stats",
+            "route_id",
+            "service_date",
+            postgresql_include=["delay_seconds", "scheduled_at", "feed_version_id", "trip_id"],
+        ),
+        Index(
+            "ix_arrivals_stop_stats",
+            "stop_id",
+            "service_date",
+            postgresql_include=["route_id", "delay_seconds", "scheduled_at", "feed_version_id", "trip_id"],
+        ),
+        Index(
+            "ix_arrivals_rankings",
+            "service_date",
+            "route_id",
+            "stop_id",
+            postgresql_include=["delay_seconds"],
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
