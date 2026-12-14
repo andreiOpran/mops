@@ -12,10 +12,11 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
+from app.live_arrivals import station_arrivals as get_live_arrivals
 from app.models import Arrival, FeedVersion, Route, Stop, StopTime, Trip
 from app.routers.stops import NO_OBSERVATIONS, _check_time_window, _in_time_window, _latest_routes, _stats_or_empty
 from app.schemas.lines import NO_DATA_MESSAGE
-from app.schemas.stations import PlatformInfo, StationLineStats, StationPoint, StationStats
+from app.schemas.stations import LiveStationArrivals, PlatformInfo, StationLineStats, StationPoint, StationStats
 from app.stations import Station, stations
 from app.stats import date_range, delay_columns
 from app.transit import METRO, vehicle_type
@@ -84,6 +85,17 @@ def station_stats(
         platforms=[PlatformInfo(stop_id=p.stop_id, name=p.name, description=p.description) for p in station.platforms],
         message=None if any(line.observation_count for line in lines) else NO_DATA_MESSAGE,
     )
+
+
+@router.get("/{station_id}/arrivals", response_model=LiveStationArrivals)
+def live_station_arrivals(
+    station_id: str,
+    response: Response,
+    session: Session = Depends(get_session),
+) -> LiveStationArrivals:
+    """Upcoming arrivals at a station, with a scheduled-time fallback (US-11)."""
+    response.headers["Cache-Control"] = "no-store"
+    return get_live_arrivals(session, station_id)
 
 
 Key = tuple[str, int | None]  # (route_id, direction_id)
