@@ -1,17 +1,20 @@
-"""Replay archived Vehicle Positions snapshots through the arrival detector (US-02a).
+"""Replay archived snapshots through the arrival detector (US-02a, US-02b).
 
-    python -m app.arrivals <folder> [--csv arrivals.csv] [--save] [--max-age SECONDS]
+    python -m app.arrivals <folder> [--trip-updates <folder>] [--csv arrivals.csv] [--save] [--max-age SECONDS]
 
 <folder> is any part of the collector archive (T-01):
 raw/vehiclePositions, one day (raw/vehiclePositions/2026-11-16) or one hour.
 Snapshots are read from all subfolders in time order: the file names are
 UTC timestamps (YYYYMMDDTHHMMSSZ.pb.gz), so name order = time order.
+
+--trip-updates: the same part of raw/tripUpdates. The stops a vehicle skipped
+between two positions then get their time from the latest estimate.
 """
 
 import argparse
 import csv
 import sys
-from collections import Counter
+from collections import Counter, deque
 from collections.abc import Callable, Sequence
 from datetime import timedelta
 from pathlib import Path
@@ -20,7 +23,7 @@ from google.protobuf.message import DecodeError
 from sqlalchemy.orm import Session
 
 from app.arrivals.detector import Arrival, ArrivalDetector
-from app.arrivals.feed import read_snapshot
+from app.arrivals.feed import read_snapshot, read_trip_updates
 from app.arrivals.store import save_arrivals
 
 CSV_FIELDS = [
@@ -38,22 +41,31 @@ CSV_FIELDS = [
 def main(argv: Sequence[str] | None = None, session_factory: Callable[[], Session] | None = None) -> int:
     args = _parser().parse_args(argv)
 
-    snapshots = sorted(args.folder.rglob("*.pb.gz"), key=lambda path: path.name)
-    if not snapshots:
-        print(f"error: no snapshots (*.pb.gz) in {args.folder}", file=sys.stderr)
-        return 1
+    snapshots = _snapshots(args.folder)
+    updates = _snapshots(args.trip_updates) if args.trip_updates else []
+    for folder, found in ((args.folder, snapshots), (args.trip_updates, updates)):
+        if folder and not found:
+            print(f"error: no snapshots (*.pb.gz) in {folder}", file=sys.stderr)
+            return 1
 
     detector = ArrivalDetector(max_age=timedelta(seconds=args.max_age))
     arrivals: list[Arrival] = []
-    unreadable = 0
+    unreadable = unreadable_updates = 0
+    pending = deque(updates)
     for path in snapshots:
-        try:
-            snapshot_time, observations = read_snapshot(path)
-        except (OSError, EOFError, DecodeError) as error:
+        # the estimates published up to this poll, before its positions
+        while pending and pending[0].name <= path.name:
+            estimates = _read(read_trip_updates, pending.popleft())
+            if estimates is None:
+                unreadable_updates += 1
+            else:
+                detector.add_estimates(estimates)
+
+        snapshot = _read(read_snapshot, path)
+        if snapshot is None:
             unreadable += 1
-            print(f"warning: skipping {path.name}: {error}", file=sys.stderr)
-            continue
-        arrivals += detector.process(snapshot_time, observations)
+        else:
+            arrivals += detector.process(*snapshot)
 
     if args.csv:
         _write_csv(args.csv, arrivals)
@@ -61,6 +73,8 @@ def main(argv: Sequence[str] | None = None, session_factory: Callable[[], Sessio
 
     by_method = Counter(arrival.method.value for arrival in arrivals)
     print(f"{len(snapshots)} snapshots ({unreadable} unreadable), {len(arrivals)} arrivals")
+    if updates:
+        print(f"{len(updates)} trip update snapshots ({unreadable_updates} unreadable)")
     for method, count in sorted(by_method.items()):
         print(f"  {method}: {count}")
     if args.csv:
@@ -68,6 +82,20 @@ def main(argv: Sequence[str] | None = None, session_factory: Callable[[], Sessio
     if new_in_db is not None:
         print(f"{new_in_db} new in the database ({len(arrivals) - new_in_db} already stored)")
     return 0
+
+
+def _snapshots(folder: Path) -> list[Path]:
+    """The snapshot files in a folder and its subfolders, in time order."""
+    return sorted(folder.rglob("*.pb.gz"), key=lambda path: path.name)
+
+
+def _read[T](reader: Callable[[Path], T], path: Path) -> T | None:
+    """Read one snapshot; a damaged file is reported and gives None."""
+    try:
+        return reader(path)
+    except (OSError, EOFError, DecodeError) as error:
+        print(f"warning: skipping {path.name}: {error}", file=sys.stderr)
+        return None
 
 
 def _save(session_factory: Callable[[], Session] | None, arrivals: list[Arrival]) -> int:
@@ -111,9 +139,15 @@ def _write_csv(path: Path, arrivals: list[Arrival]) -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m app.arrivals",
-        description="Detect arrivals in archived Vehicle Positions snapshots.",
+        description="Detect arrivals in archived Vehicle Positions and Trip Updates snapshots.",
     )
     parser.add_argument("folder", type=Path, help="collector archive folder (all subfolders are read)")
+    parser.add_argument(
+        "--trip-updates",
+        type=Path,
+        metavar="FOLDER",
+        help="Trip Updates archive folder for the same period: fills the stops skipped between two positions",
+    )
     parser.add_argument("--csv", type=Path, help="write the arrivals to this CSV file")
     parser.add_argument(
         "--save",
