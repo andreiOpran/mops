@@ -12,14 +12,16 @@ const STYLE: Record<Verdict['tone'], { tile: string; text: string; bar: string; 
 // No border, no pill.
 export function StatusBadge({
   onTimePct,
+  medianSeconds,
   observations,
   className,
 }: {
   onTimePct: number | null
+  medianSeconds: number | null
   observations: number
   className?: string
 }) {
-  if (onTimePct === null || observations < MIN_OBSERVATIONS) {
+  if (onTimePct === null || medianSeconds === null || observations < MIN_OBSERVATIONS) {
     return (
       <span className={cn('inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground', className)}>
         <span className="flex size-5 items-center justify-center rounded-md bg-muted">
@@ -29,7 +31,7 @@ export function StatusBadge({
       </span>
     )
   }
-  const v = verdict(onTimePct)
+  const v = verdict(onTimePct, medianSeconds)
   const { tile, text, icon: Icon } = STYLE[v.tone]
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap', text, className)}>
@@ -42,8 +44,8 @@ export function StatusBadge({
 }
 
 // Share of arrivals on time: one large figure and a thin bar.
-export function OnTimeMeter({ onTimePct }: { onTimePct: number }) {
-  const { bar } = STYLE[verdict(onTimePct).tone]
+export function OnTimeMeter({ onTimePct, medianSeconds }: { onTimePct: number; medianSeconds: number }) {
+  const { bar } = STYLE[verdict(onTimePct, medianSeconds).tone]
   return (
     <div className="space-y-2">
       <div className="flex items-baseline gap-2">
@@ -72,7 +74,9 @@ export function DelaySummary({ stats }: {
 }) {
   return (
     <div className="space-y-3">
-      {stats.on_time_pct !== null && <OnTimeMeter onTimePct={stats.on_time_pct} />}
+      {stats.on_time_pct !== null && stats.median_delay_seconds !== null && (
+        <OnTimeMeter onTimePct={stats.on_time_pct} medianSeconds={stats.median_delay_seconds} />
+      )}
       <dl className="divide-y border-t">
         {stats.median_delay_seconds !== null && <Row label="De obicei" value={typicalDelay(stats.median_delay_seconds)} />}
         {stats.p90_delay_seconds !== null && (

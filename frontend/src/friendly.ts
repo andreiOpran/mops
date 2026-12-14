@@ -4,14 +4,23 @@
 // Fewer arrivals than this: too little data for a verdict (e.g. a night line at one stop).
 export const MIN_OBSERVATIONS = 30
 
+// A median closer to the timetable than this reads "la timp" (seconds).
+const ON_TIME_MEDIAN = 30
+
 export type Verdict = { label: string; tone: 'good' | 'fair' | 'poor' }
 
 // Share of arrivals on time (-1 min .. +3 min) -> a verdict a traveller understands.
 // Judged on the whole percentage the page shows: 79.6% reads "80%", so it is "on time".
-export function verdict(onTimePct: number): Verdict {
+// Not on time is not always late: the median says which, as in `typicalDelay`,
+// so the two never contradict each other.
+export function verdict(onTimePct: number, medianSeconds: number): Verdict {
   onTimePct = Math.round(onTimePct)
   if (onTimePct >= 80) return { label: 'De obicei la timp', tone: 'good' }
-  if (onTimePct >= 60) return { label: 'Uneori întârzie', tone: 'fair' }
+  const early = medianSeconds <= -ON_TIME_MEDIAN
+  if (onTimePct >= 60) return { label: early ? 'Uneori mai devreme' : 'Uneori întârzie', tone: 'fair' }
+  if (early) return { label: 'Des mai devreme', tone: 'poor' }
+  // early about as often as late
+  if (medianSeconds < ON_TIME_MEDIAN) return { label: 'Imprevizibil', tone: 'poor' }
   return { label: 'Des întârziat', tone: 'poor' }
 }
 
@@ -21,7 +30,7 @@ function wholeMinutes(seconds: number): number {
 
 // The median delay: "~2 min întârziere", "la timp", "~1 min mai devreme".
 export function typicalDelay(medianSeconds: number): string {
-  if (Math.abs(medianSeconds) < 30) return 'la timp'
+  if (Math.abs(medianSeconds) < ON_TIME_MEDIAN) return 'la timp'
   const n = wholeMinutes(medianSeconds)
   return medianSeconds > 0 ? `~${n} min întârziere` : `~${n} min mai devreme`
 }

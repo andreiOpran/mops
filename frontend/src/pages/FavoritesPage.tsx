@@ -27,7 +27,11 @@ function FavoriteCard({ href, badge, name, hint, stats, star }: {
           {badge}
           <div className="min-w-0 space-y-1">
             <CardTitle className="truncate text-base group-hover:underline">{name}</CardTitle>
-            <StatusBadge onTimePct={stats.on_time_pct} observations={stats.observation_count} />
+            <StatusBadge
+              onTimePct={stats.on_time_pct}
+              medianSeconds={stats.median_delay_seconds}
+              observations={stats.observation_count}
+            />
           </div>
         </a>
         {star}

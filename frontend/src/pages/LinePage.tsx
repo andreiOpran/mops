@@ -36,7 +36,11 @@ function AtStationCard({ station, routeId }: { station: StationStats; routeId: s
             <div key={line.direction_id ?? 'x'} className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <p className="truncate text-sm font-medium">{line.headsign ? `Spre ${line.headsign}` : 'Linie'}</p>
-                <StatusBadge onTimePct={line.on_time_pct} observations={line.observation_count} />
+                <StatusBadge
+                  onTimePct={line.on_time_pct}
+                  medianSeconds={line.median_delay_seconds}
+                  observations={line.observation_count}
+                />
               </div>
               {enough && <DelaySummary stats={line} />}
             </div>
@@ -125,7 +129,11 @@ function LinePage({ routeId, atStation }: { routeId: string; atStation?: string 
                   <p className="text-xs text-muted-foreground">Spre</p>
                   <CardTitle className="truncate text-base">{d.headsign ?? 'destinație necunoscută'}</CardTitle>
                 </div>
-                <StatusBadge onTimePct={d.on_time_pct} observations={d.observation_count} />
+                <StatusBadge
+                  onTimePct={d.on_time_pct}
+                  medianSeconds={d.median_delay_seconds}
+                  observations={d.observation_count}
+                />
               </CardHeader>
               <CardContent>
                 <DelaySummary stats={d} />
