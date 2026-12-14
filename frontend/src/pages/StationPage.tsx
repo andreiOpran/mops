@@ -36,7 +36,11 @@ export function StationLines({ stats }: { stats: StationStats }) {
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="truncate text-sm font-medium">{line.headsign ? `Spre ${line.headsign}` : 'Linie'}</div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <StatusBadge onTimePct={line.on_time_pct} observations={line.observation_count} />
+                    <StatusBadge
+                      onTimePct={line.on_time_pct}
+                      medianSeconds={line.median_delay_seconds}
+                      observations={line.observation_count}
+                    />
                     {line.median_delay_seconds !== null && line.observation_count >= MIN_OBSERVATIONS && (
                       <span className="text-xs text-muted-foreground">{typicalDelay(line.median_delay_seconds)}</span>
                     )}
