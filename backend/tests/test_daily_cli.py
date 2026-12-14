@@ -14,9 +14,10 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from app.daily.cli import main
+from app.db import engine
 from app.models import Arrival, CollectionPeriod, FeedVersion, ProcessedDay
 from tests.gtfs_fixture import build_gtfs_zip
 from tests.rt_fixture import IN_TRANSIT_TO, STOPPED_AT, write_snapshot, write_trip_updates
@@ -142,6 +143,31 @@ def test_a_day_without_trip_updates_is_processed_from_positions(db_session, arch
 
     assert delays(db_session) == [(MONDAY, 1, 200)]
     assert processed(db_session) == [MONDAY]
+
+
+@pytest.fixture
+def vacuums():
+    """The VACUUM statements sent to the database."""
+    sent = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        if statement.startswith("VACUUM"):
+            sent.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    yield sent
+    event.remove(engine, "before_cursor_execute", record)
+
+
+def test_the_statistics_stay_fast_after_a_day_is_added(archive, run, vacuums):
+    """PostgreSQL answers from the indexes alone only for the part of the table
+    that was vacuumed, and by itself it would do that about once a week."""
+    add_day(archive, MONDAY)
+    run(at(TUESDAY, 0, 5))
+    assert vacuums == ["VACUUM (ANALYZE) arrivals"]
+
+    run(at(TUESDAY, 1, 5))  # no new day
+    assert len(vacuums) == 1
 
 
 # --- missed days --------------------------------------------------------------------
