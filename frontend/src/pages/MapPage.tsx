@@ -7,7 +7,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ErrorMessage, Notice } from '@/components/common'
 import SearchBox from '@/components/SearchBox'
 import StopDots from '@/components/StopDots'
+import LiveVehicleMarkers from '@/components/LiveVehicleMarkers'
 import { stationStats, type StationPoint, type StationStats } from '@/api'
+import { useLiveVehicles } from '@/liveVehicles'
 import { useKept } from '@/navigation'
 import { StationLines } from '@/pages/StationPage'
 import { useStations } from '@/stations'
@@ -97,9 +99,16 @@ function StopPanel({ stop, onClose }: { stop: StationPoint; onClose: () => void 
 
 function MapPage() {
   const { stations, error } = useStations()
+  const { data: liveData, error: vehicleError } = useLiveVehicles()
   const [selected, setSelected] = useKept<StationPoint | null>('selected', null)
   const [flyTarget, setFlyTarget] = useState<Target | null>(null)
   const [view, setView] = useKept<View>('view', { center: BUCHAREST, zoom: 13 })
+  const [lineFilter, setLineFilter] = useState('')
+  const vehicles = liveData?.vehicles ?? []
+  const lines = [...new Set(vehicles.map((vehicle) => vehicle.short_name))].sort((a, b) =>
+    a.localeCompare(b, 'ro', { numeric: true }),
+  )
+  const visibleVehicles = lineFilter ? vehicles.filter((vehicle) => vehicle.short_name === lineFilter) : vehicles
 
   function choose(stop: StationPoint, zoomIn: boolean) {
     setSelected(stop)
@@ -125,6 +134,7 @@ function MapPage() {
             onSelect={(stop) => choose(stop, false)}
           />
         )}
+        <LiveVehicleMarkers vehicles={visibleVehicles} />
       </MapContainer>
 
       {/* above the panel (1000), so the results are not hidden behind it */}
@@ -132,6 +142,32 @@ function MapPage() {
         onStation={(station) => choose(station, true)}
         className="absolute top-3 right-3 left-3 z-[1010] md:right-auto md:w-96"
       />
+
+      <div className="absolute top-[4.5rem] right-3 left-3 z-[1010] rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur md:right-auto md:w-96">
+        <label htmlFor="vehicle-line-filter" className="text-sm font-medium">Vehicule · filtrare după linie</label>
+        <select
+          id="vehicle-line-filter"
+          value={lineFilter}
+          onChange={(event) => setLineFilter(event.target.value)}
+          className="mt-1 h-9 w-full rounded-md border bg-background px-3 text-sm"
+        >
+          <option value="">Toate liniile ({vehicles.length})</option>
+          {lines.map((line) => (
+            <option key={line} value={line}>{line}</option>
+          ))}
+        </select>
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label="Legendă întârziere">
+          <span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-full bg-green-600" />La timp</span>
+          <span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-full bg-amber-500" />Întârziere mică</span>
+          <span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-full bg-red-600" />Întârziere mare</span>
+          <span className="inline-flex items-center gap-1"><i className="size-2.5 rounded-full bg-gray-500" />Fără estimare</span>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
+          {liveData ? `${visibleVehicles.length} vehicule · actualizare la 30 s` : 'Se încarcă vehiculele…'}
+        </p>
+        {liveData?.message && <p className="mt-1 text-xs text-muted-foreground">{liveData.message}</p>}
+        {vehicleError && <p role="alert" className="mt-1 text-xs text-destructive">{vehicleError}</p>}
+      </div>
 
       {error && (
         <div className="absolute right-3 bottom-3 left-3 z-[1000]">
