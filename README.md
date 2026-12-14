@@ -77,6 +77,16 @@ docker compose exec backend python -m scripts.dev_fake_arrivals --clear
 - `--clear` removes all fake arrivals.
 - The script refuses to run once `arrivals` holds real data. Clear the fake arrivals before saving real ones: real arrivals for a trip and stop that already has a fake row are skipped.
 
+### Data coverage
+
+The "Analiză" section shows when the collector worked (US-09). Load it from the collector's logs; copy the whole `/var/lib/stb-collector/polls/` folder into `backend/`, then:
+
+```bash
+docker compose exec backend python -m app.coverage polls
+```
+
+Each run replaces what was stored, so always use the logs of all days.
+
 ### Accounts
 
 Login uses a 15-minute access token and a 7-day session kept in an httpOnly cookie (decision 20 in `docs/model-date.md`). Locally the defaults work as they are; anywhere else set:

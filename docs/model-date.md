@@ -73,7 +73,7 @@ Nu se importă: `shapes.txt` (eventual mai târziu, pentru harta din US-12), tar
 | `method` | enum | `stopped_at`, `sequence_advance`, `trip_update_estimate` (FR-03) |
 | `vehicle_id` | text | vehiculul (opțional) |
 
-**`collection_gaps`** (FR-06): intervalele fără date, calculate din `polls/*.jsonl` ale colectorului. Un gol = un interval mai mare decât pragul ales (propunere: 60 s) între două interogări reușite.
+**`collection_periods`** (FR-06): perioadele în care colectarea a funcționat fără întrerupere (`started_at`, `ended_at` = prima și ultima interogare reușită), calculate din `polls/*.jsonl` ale colectorului. Timpul dintre două perioade este un gol (decizia 1).
 
 ### 2.3 Conturi (US-14, US-15, Could)
 
@@ -97,14 +97,14 @@ Incluse în diagramă pentru imaginea completă; se creează doar dacă povești
 |---|---|---|
 | orar GTFS | FR-01 | US-01, US-04, US-11 |
 | `arrivals` | FR-03, FR-04, FR-05, NFR-03, NFR-05 | US-02, US-03, US-05...US-08, US-10, US-13 |
-| `collection_gaps` | FR-06 | US-09 |
+| `collection_periods` | FR-06 | US-09 |
 | `users`, `favorites` | FR-17, FR-18, NFR-06, NFR-07 | US-14, US-15 |
 
 ## 5. Decizii
 
-Deciziile 2, 5, 6, 7 și 8 au fost luate de PO pe 16.11.2026 (necesare pentru US-02a și US-03), de confirmat de echipă la Sprint Planning (17.11.2026). Deciziile 1, 3 și 4 rămân deschise. Deciziile 9 și 10 (US-06), 11 și 12 (US-07), 13 și 14 (US-08), 15 și 16 (US-10) au fost luate la implementare, de confirmat de echipă.
+Deciziile 2, 5, 6, 7 și 8 au fost luate de PO pe 16.11.2026 (necesare pentru US-02a și US-03), de confirmat de echipă la Sprint Planning (17.11.2026). Deciziile 3 și 4 rămân deschise. Deciziile 9 și 10 (US-06), 11 și 12 (US-07), 13 și 14 (US-08), 15 și 16 (US-10) au fost luate la implementare, de confirmat de echipă.
 
-1. **Pragul pentru goluri de date:** 60 s (propunere) sau altă valoare. *Deschis.*
+1. **Pragul pentru goluri de date (US-09):** colectarea este întreruptă când trec mai mult de **60 s** între două interogări reușite ale fluxului Vehicle Positions (din care se detectează sosirile). Toate întreruperile scad procentul zilei, dar se listează doar golurile mai lungi de **5 minute**, conform criteriului de acceptare. Se păstrează perioadele de colectare, nu golurile: din ele se află și când a început colectarea și când s-a făcut ultima interogare. Prima zi se calculează de la miezul nopții, ultima până la ultima interogare; zilele din afara colectării apar ca necunoscute. **Decizie** luată la implementare, de confirmat de echipă.
 2. **Partiționarea:** ~~lunară~~ **deloc la început.** `arrivals` este un tabel simplu cu indexuri pe `(route_id, service_date)` și `(stop_id, service_date)`; partiționarea se adaugă când volumul o cere.
 3. **Zilele de sărbătoare:** orarul actual nu are `calendar_dates`, deci pentru 30.11, 1.12, 25-26.12 și 1-2.01 orarul declarat poate diferi de cel real. Propunere: marcarea acestor zile și excluderea lor din statistici (sau afișarea separată). *Deschis.*
 4. **Unde rulează baza de date:** pe VPS, discul de 38 GB este folosit deja de arhiva brută (T-02). La ~100 MB pe zi, `arrivals` mai adaugă câțiva GB până la prezentarea finală. De decis împreună cu T-02. *Deschis.*

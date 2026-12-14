@@ -254,3 +254,26 @@ export function stationStats(stationId: string, query: StopStatsQuery, signal?: 
   if (query.timeTo) params.set('time_to', query.timeTo)
   return getJson<StationStats>(`/api/stations/${encodeURIComponent(stationId)}/stats?${params}`, signal)
 }
+
+// When the data was collected (US-09). Times are ISO 8601, Bucharest.
+export type CollectionGap = { started_at: string; ended_at: string; duration_seconds: number }
+
+export type Coverage = {
+  date_from: string
+  date_to: string
+  // first and last known poll of the whole collection
+  collected_from: string | null
+  collected_until: string | null
+  // null = unknown: before the collection started or after the last known poll
+  days: { day: string; uptime_pct: number | null }[]
+  // longer than 5 minutes
+  gaps: CollectionGap[]
+  message: string | null
+}
+
+export function coverage(range: { dateFrom?: string; dateTo?: string }, signal?: AbortSignal): Promise<Coverage> {
+  const params = new URLSearchParams()
+  if (range.dateFrom) params.set('date_from', range.dateFrom)
+  if (range.dateTo) params.set('date_to', range.dateTo)
+  return getJson<Coverage>(`/api/coverage?${params}`, signal)
+}
