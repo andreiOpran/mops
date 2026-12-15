@@ -1,4 +1,5 @@
-"""Replay archived snapshots through the arrival detector (US-02a, US-02b).
+"""Replay archived snapshots through the arrival detector (US-02a, US-02b)
+and the departure detector (US-17).
 
     python -m app.arrivals <folder> [--trip-updates <folder>] [--csv arrivals.csv] [--save] [--max-age SECONDS]
 
@@ -25,6 +26,8 @@ from sqlalchemy.orm import Session
 from app.arrivals.detector import Arrival, ArrivalDetector
 from app.arrivals.feed import read_snapshot, read_trip_updates
 from app.arrivals.store import save_arrivals
+from app.departures.detector import Departure, DepartureDetector
+from app.departures.store import save_departures
 
 CSV_FIELDS = [
     "service_date",
@@ -49,7 +52,9 @@ def main(argv: Sequence[str] | None = None, session_factory: Callable[[], Sessio
             return 1
 
     detector = ArrivalDetector(max_age=timedelta(seconds=args.max_age))
+    departure_detector = DepartureDetector(max_age=timedelta(seconds=args.max_age))
     arrivals: list[Arrival] = []
+    departures: list[Departure] = []
     unreadable = unreadable_updates = 0
     pending = deque(updates)
     for path in snapshots:
@@ -66,10 +71,11 @@ def main(argv: Sequence[str] | None = None, session_factory: Callable[[], Sessio
             unreadable += 1
         else:
             arrivals += detector.process(*snapshot)
+            departures += departure_detector.process(*snapshot)
 
     if args.csv:
         _write_csv(args.csv, arrivals)
-    new_in_db = _save(session_factory, arrivals) if args.save else None
+    saved = _save(session_factory, arrivals, departures) if args.save else None
 
     by_method = Counter(arrival.method.value for arrival in arrivals)
     print(f"{len(snapshots)} snapshots ({unreadable} unreadable), {len(arrivals)} arrivals")
@@ -79,8 +85,10 @@ def main(argv: Sequence[str] | None = None, session_factory: Callable[[], Sessio
         print(f"  {method}: {count}")
     if args.csv:
         print(f"written to {args.csv}")
-    if new_in_db is not None:
+    if saved is not None:
+        new_in_db, new_departures = saved
         print(f"{new_in_db} new in the database ({len(arrivals) - new_in_db} already stored)")
+        print(f"{new_departures} departures from the first stop of a trip, new in the database")
     return 0
 
 
@@ -98,8 +106,10 @@ def _read[T](reader: Callable[[Path], T], path: Path) -> T | None:
         return None
 
 
-def _save(session_factory: Callable[[], Session] | None, arrivals: list[Arrival]) -> int:
-    """Store the arrivals in one transaction; returns how many were new."""
+def _save(
+    session_factory: Callable[[], Session] | None, arrivals: list[Arrival], departures: list[Departure]
+) -> tuple[int, int]:
+    """Store both in one transaction; returns how many of each were new."""
     if session_factory is None:
         from app.db import SessionLocal
 
@@ -107,7 +117,7 @@ def _save(session_factory: Callable[[], Session] | None, arrivals: list[Arrival]
 
     session = session_factory()
     try:
-        new = save_arrivals(session, arrivals)
+        new = save_arrivals(session, arrivals), save_departures(session, departures)
         session.commit()
         return new
     except Exception:
@@ -152,7 +162,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--save",
         action="store_true",
-        help="store the arrivals in the database (arrivals already stored are kept)",
+        help="store the arrivals, and the departures from the first stop, in the database (those already stored are kept)",
     )
     parser.add_argument(
         "--max-age",

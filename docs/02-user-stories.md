@@ -36,6 +36,17 @@
   - Calculul este corect în noaptea schimbării orei (ex. 25.10.2026).
   - Înregistrarea conține ora programată, independent de versiunea orarului.
 
+### US-17 - Întârzierea la plecarea din capăt
+
+**Ca** analist de date, **vreau** să știu cu cât întârzie fiecare cursă la plecarea din prima stație, **pentru ca** punctualitatea la capăt să facă parte din setul de date.
+
+- Cerințe: FR-04, FR-05
+- Criterii de acceptare:
+  - Plecarea din prima stație este momentul în care vehiculul este văzut prima dată mergând spre stația următoare (sau trecut de ea).
+  - Întârzierea se calculează față de ora de plecare programată a primei stații, în secunde (valoare negativă = a plecat mai devreme).
+  - Întârzierile sosirilor la celelalte stații rămân neschimbate.
+  - Reprocesarea aceleiași perioade produce aceleași plecări.
+
 ## Căutare și statistici istorice
 
 ### US-04 - Căutarea unei linii sau stații

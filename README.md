@@ -59,6 +59,7 @@ docker compose exec backend python -m app.delays
 ```
 
 - `--trip-updates` fills the stops a vehicle skipped between two positions with the Trip Updates estimate (US-02b); without it they are left out.
+- `--save` also stores when each trip left its first stop, with the delay against the timetable (US-17, table `departures`). Trips that are not in an imported timetable are left out.
 - `python -m app.arrivals <folder>` without `--save` only prints a summary; `--csv arrivals.csv` also writes the arrivals to a file.
 - `python -m app.delays` prints how many delays were computed, how many arrivals are at the first stop of their trip (no delay: vehicles wait at the terminus) and how many have no match in the timetable.
 - Both are safe to run again: arrivals and delays already stored are kept. Import the timetables first: each arrival uses the one downloaded last before it.

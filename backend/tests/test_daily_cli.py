@@ -18,7 +18,7 @@ from sqlalchemy import event, func, select
 
 from app.daily.cli import main
 from app.db import engine
-from app.models import Arrival, CollectionPeriod, FeedVersion, ProcessedDay
+from app.models import Arrival, CollectionPeriod, Departure, FeedVersion, ProcessedDay
 from tests.gtfs_fixture import build_gtfs_zip
 from tests.rt_fixture import IN_TRANSIT_TO, STOPPED_AT, write_snapshot, write_trip_updates
 
@@ -143,6 +143,21 @@ def test_a_day_without_trip_updates_is_processed_from_positions(db_session, arch
 
     assert delays(db_session) == [(MONDAY, 1, 200)]
     assert processed(db_session) == [MONDAY]
+
+
+def test_a_finished_day_gets_its_departures_from_the_terminus(db_session, archive, run, capsys):
+    positions = archive / "raw" / "vehiclePositions"
+    write_snapshot(positions, at(MONDAY, 4, 1, 15), [("T112_LV_1", 0, STOPPED_AT)])
+    write_snapshot(positions, at(MONDAY, 4, 1, 30), [("T112_LV_1", 1, IN_TRANSIT_TO)])
+    write_snapshot(positions, at(MONDAY, 4, 7), [("T112_LV_1", 1, STOPPED_AT)])
+
+    assert run(at(TUESDAY, 0, 5)) == 0
+
+    rows = db_session.execute(select(Departure.trip_id, Departure.stop_id, Departure.delay_seconds)).all()
+    assert [tuple(row) for row in rows] == [("T112_LV_1", "S1", 90)]  # planned at 06:00 = 04:00 UTC
+    # the arrivals are as before: still no delay at the first stop
+    assert delays(db_session) == [(MONDAY, 0, None), (MONDAY, 1, 0)]
+    assert "1 departures from the first stop" in capsys.readouterr().out
 
 
 @pytest.fixture
